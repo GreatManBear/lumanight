@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+
+    <!-- Deep obsidian night canvas -->
+    <path
+        android:fillColor="#0B0F17"
+        android:pathData="M0,0h320v180h-320z" />
+
+    <!-- Subtle midnight horizon glow -->
+    <path
+        android:fillColor="#141C2B"
+        android:pathData="M0,96 C80,72 240,120 320,88 L320,180 L0,180 Z" />
+
+    <!-- Ambient warm amber halo -->
+    <path
+        android:fillColor="#1EFFB74D"
+        android:pathData="M160,90 m-64,0 a64,64 0 1,0 128,0 a64,64 0 1,0 -128,0" />
+    <path
+        android:fillColor="#2EFFB74D"
+        android:pathData="M160,90 m-44,0 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0" />
+
+    <!-- Stylized TV frame outline -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M78,42 L242,42 C248,42 252,46 252,52 L252,126 C252,132 248,136 242,136 L78,136 C72,136 68,132 68,126 L68,52 C68,46 72,42 78,42 Z"
+        android:strokeWidth="3"
+        android:strokeColor="#3A4A66" />
+
+    <!-- TV stand -->
+    <path
+        android:fillColor="#3A4A66"
+        android:pathData="M132,142 L188,142 C190,142 191,143.5 191,145 C191,146.5 190,148 188,148 L132,148 C130,148 129,146.5 129,145 C129,143.5 130,142 132,142 Z" />
+
+    <!-- Warm amber crescent moon centered inside TV frame -->
+    <path
+        android:fillColor="#FFB74D"
+        android:pathData="M165,61 C148,62 135,75 135,90 C135,105 148,118 165,119 C155,113 150,102 150,90 C150,78 155,67 165,61 Z" />
+
+    <!-- Small star accents -->
+    <path
+        android:fillColor="#FFE0B2"
+        android:pathData="M188,72 L190,76 L194,78 L190,80 L188,84 L186,80 L182,78 L186,76 Z" />
+    <path
+        android:fillColor="#FFCC80"
+        android:pathData="M198,95 L199.5,98 L202.5,99.5 L199.5,101 L198,104 L196.5,101 L193.5,99.5 L196.5,98 Z" />
+
+</vector>

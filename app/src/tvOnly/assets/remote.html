@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>LumaNight TV</title>
+<style>
+:root{--bg:#0b0f17;--card:#141b27;--raised:#1d2738;--line:#2b384f;--amber:#ffb74d;--cream:#f3efea;--muted:#9aa8be}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--cream);font:16px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:14px}
+h1{font-size:24px;margin:0;color:#ffe0b2}
+h2{font-size:17px;margin:0 0 4px}
+p{margin:0;color:var(--muted);font-size:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.split{display:flex;justify-content:space-between;align-items:center;gap:12px}
+button{flex:1 1 auto;min-height:46px;padding:10px 16px;border:0;border-radius:23px;background:var(--raised);color:var(--cream);font:600 15px system-ui,sans-serif;cursor:pointer}
+button[aria-pressed=true]{background:var(--amber);color:#231400}
+button:focus-visible,input:focus-visible{outline:3px solid #ffe0b2;outline-offset:2px}
+.big{min-height:60px;font-size:18px;border-radius:30px;width:100%}
+label{display:grid;gap:4px;font-weight:600}
+label span{display:flex;justify-content:space-between}
+output{color:var(--amber)}
+input[type=range]{width:100%;accent-color:var(--amber);height:32px;margin:0}
+input[type=time],input[type=text]{background:var(--raised);border:1px solid var(--line);border-radius:12px;color:var(--cream);font:600 17px system-ui,sans-serif;padding:10px 12px;min-height:46px;width:100%}
+#code{font-size:28px;letter-spacing:.3em;text-align:center}
+#note{position:sticky;top:8px;z-index:1;background:#3e2707;border:1px solid var(--amber);color:#ffe0b2;border-radius:14px;padding:10px 14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>LumaNight TV</h1>
+<div id="note" role="status" hidden></div>
+
+<section id="login" hidden>
+  <h2>Enter the code from your TV</h2>
+  <p>On the TV, open LumaNight and choose Phone Remote.</p>
+  <input id="code" type="text" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="6-digit code">
+  <button id="connect" class="big" aria-pressed="true">Connect</button>
+</section>
+
+<div id="app" hidden style="display:grid;gap:14px">
+<section>
+  <button class="big" data-toggle="auto">Auto Night Light</button>
+  <p id="status"></p>
+  <div class="row"><button data-toggle="on" id="now">Turn on now</button><button data-send="preview=1">Preview</button><button data-toggle="black">Black screen</button></div>
+</section>
+<section>
+  <h2>How strong</h2>
+  <div class="row"><button data-pick="level" value="auto_1">Auto 1</button><button data-pick="level" value="auto_2">Auto 2</button><button data-pick="level" value="auto_3">Auto 3</button></div>
+  <label><span>Dim <output></output></span><input type="range" data-range="dim" min="0" max="80" step="1"></label>
+  <label><span>Warmth <output></output></span><input type="range" data-range="warmth" min="0" max="100" step="1"></label>
+</section>
+<section>
+  <div><h2>Sleep timer</h2><p id="left"></p></div>
+  <div class="row" id="starts"><button data-send="timer=30">30 min</button><button data-send="timer=60">60 min</button><button data-send="timer=90">90 min</button></div>
+  <div class="row" id="running"><button data-send="extend=1">+15 min</button><button data-send="timer=0">Stop</button></div>
+  <p>When it ends</p>
+  <div class="row"><button data-pick="timerEnd" value="keep_whisper">Keep playing</button><button data-pick="timerEnd" value="sleep_curtain">Black screen</button><button data-pick="timerEnd" value="curtain_and_pause">Black and pause</button></div>
+</section>
+<section>
+  <h2>Sleep sound</h2>
+  <div class="row"><button data-pick="sound" value="off">Off</button><button data-pick="sound" value="soft_rain">Rain</button><button data-pick="sound" value="ocean">Ocean</button><button data-pick="sound" value="fireplace">Fireplace</button><button data-pick="sound" value="brown_noise">Deep hum</button></div>
+  <label id="soundRow"><span>Sound level <output></output></span><input type="range" data-range="soundLevel" min="5" max="60" step="1"></label>
+</section>
+<section>
+  <h2>TV sound at night</h2>
+  <div class="row"><button data-toggle="voices">Clearer voices</button><button data-toggle="quiet">Lower volume</button></div>
+</section>
+<section>
+  <h2>Every night</h2>
+  <div class="two" id="hours"><label>From<input type="time" data-time="start"></label><label>To<input type="time" data-time="end"></label></div>
+  <p id="soft"></p>
+  <p id="hoursNote" hidden>This TV follows sunset or different hours per night. Change those on the TV.</p>
+</section>
+</div>
+</main>
+<script>
+const $=s=>document.querySelector(s),all=s=>document.querySelectorAll(s);
+let code=location.hash.slice(1),state=null,busy=0,holding=null;
+if(code)history.replaceState(null,'','/');
+function note(text){$('#note').textContent=text;$('#note').hidden=!text}
+function login(text){$('#login').hidden=false;$('#app').hidden=true;note(text||'')}
+async function call(path,body){
+  busy++;
+  try{
+    const r=await fetch(path,{method:body?'POST':'GET',body,headers:{'X-LumaNight-Code':code},signal:AbortSignal.timeout(6000)});
+    if(r.status===401||r.status===429){code='';login(await r.text());return}
+    if(!r.ok){note(await r.text());return}
+    state=await r.json();$('#login').hidden=true;$('#app').hidden=false;
+    note(state.allowed?'':'On the TV, allow "Display over other apps" first.');draw();
+  }catch(e){note('The TV is not answering. Is it on and on the same Wi-Fi?')}
+  finally{busy--}
+}
+const send=(k,v)=>call('/api/set',encodeURIComponent(k)+'='+encodeURIComponent(v));
+const press=(el,on)=>el.setAttribute('aria-pressed',on);
+const pad=n=>String(n).padStart(2,'0');
+function draw(){
+  const s=state;
+  all('[data-toggle]').forEach(b=>press(b,!!s[b.dataset.toggle]));
+  all('[data-pick]').forEach(b=>press(b,s[b.dataset.pick]===b.value));
+  all('[data-range]').forEach(i=>{if(holding!==i)i.value=s[i.dataset.range];i.parentNode.querySelector('output').textContent=i.value+'%'});
+  all('[data-time]').forEach(i=>{const m=s[i.dataset.time];if(document.activeElement!==i)i.value=pad(m/60|0)+':'+pad(m%60)});
+  $('[data-toggle=auto]').textContent=s.auto?'Auto Night Light is on':'Turn on Auto Night Light';
+  $('#now').textContent=s.on?'Turn off now':'Turn on now';press($('#now'),false);
+  $('#status').textContent=s.status;
+  $('#left').textContent=s.timer?s.timer+' min left':'Slowly gets darker and quieter.';
+  $('#starts').hidden=s.timer>0;$('#running').hidden=!s.timer;
+  $('#soundRow').hidden=s.sound==='off';
+  $('#soft').textContent=s.soft;$('#soft').hidden=!s.soft||!s.fixedHours;
+  $('#hours').hidden=!s.fixedHours;$('#hoursNote').hidden=s.fixedHours;
+}
+all('[data-toggle]').forEach(b=>b.onclick=()=>send(b.dataset.toggle,state[b.dataset.toggle]?0:1));
+all('[data-pick]').forEach(b=>b.onclick=()=>send(b.dataset.pick,b.value));
+all('[data-send]').forEach(b=>b.onclick=()=>send(...b.dataset.send.split('=')));
+all('[data-range]').forEach(i=>{
+  i.oninput=()=>{holding=i;i.parentNode.querySelector('output').textContent=i.value+'%'};
+  i.onchange=()=>{holding=null;send(i.dataset.range,i.value)};
+});
+all('[data-time]').forEach(i=>i.onchange=()=>{if(i.value){const[h,m]=i.value.split(':');send(i.dataset.time,h*60+ +m)}});
+$('#connect').onclick=()=>{code=$('#code').value.trim();if(code)call('/api/state')};
+$('#code').onkeydown=e=>{if(e.key==='Enter')$('#connect').click()};
+setInterval(()=>{if(code&&!busy&&!holding&&!document.hidden)call('/api/state')},5000);
+if(code)call('/api/state');else login();
+</script>
+</body>
+</html>

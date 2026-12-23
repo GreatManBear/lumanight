@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">LumaNight</string>
+    <string name="privacy_policy_text">Updated December 23, 2026.\n\nLumaNight operates offline. It has no accounts, ads, analytics, tracking SDKs, or Internet permission. The app does not collect or transmit personal data or capture screen contents.\n\nSettings, schedule choices and permission-disclosure acceptance are stored on this device until you clear app storage or uninstall. App data is excluded from Android cloud backup and device transfer.\n\nDisplay over other apps draws a dimming/tint layer. The optional black screen receives taps or remote keys to adjust volume or leave it. It does not record them. Optional modify-system-settings access adjusts system brightness and restores it when the service stops normally. The optional \"Dark room\" mode reads the light sensor on the device to decide when to turn the filter on; readings are not stored. Audio-settings access enables supported audio effects and volume adjustment. Notifications and a foreground service indicate ongoing operation; boot events restore configured schedules where Android permits. Hardware, light-sensor and audio capabilities are processed locally.\n\nFor privacy questions, use the developer support contact shown in the Google Play listing. If you email support, your email provider processes that correspondence separately from this offline app.</string>
+    <string name="dream_name">LumaNight Dark Clock</string>
+    <string name="quick_toggle_label">LumaNight: Toggle Night Filter</string>
+    <string name="notification_channel_name">Night Filter &amp; Schedule</string>
+    <string name="notification_channel_description">Keeps your scheduled screen dimmer, blue light filter, and night audio active across apps.</string>
+    <string name="notification_title_active">LumaNight is on</string>
+    <string name="notification_title_waiting">LumaNight is ready</string>
+    <string name="notification_action_disable">Turn off</string>
+    <string name="notification_action_enable">Turn on now</string>
+    <string name="notification_action_stop_auto">Stop automatic</string>
+    <string name="notification_action_black">Black screen</string>
+    <string name="notification_action_extend">+15 min</string>
+    <string name="sleep_curtain_hint">Double-tap to wake</string>
+    <string name="timer_ending_soon">Sleep timer ends in 2 minutes. Open LumaNight to add time.</string>
+    <string name="tile_label">Night filter</string>
+    <string name="tile_black_label">Black screen</string>
+    <string name="shortcut_toggle">Filter on/off</string>
+    <string name="shortcut_toggle_long">Turn the night filter on or off</string>
+    <string name="shortcut_timer">Sleep timer</string>
+    <string name="shortcut_timer_long">Start a 30-minute sleep timer</string>
+</resources>

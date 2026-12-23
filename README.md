@@ -1,0 +1,63 @@
+<img src="docs/icon.png" width="88" alt="">
+
+# LumaNight
+
+A night light, sleep timer and black screen for Android TV, Google TV, phones and tablets. One button makes your TV softer every evening. No ads, no account, no tracking.
+
+![LumaNight on a TV](docs/tv-home.png)
+
+## Join the test
+
+LumaNight is in closed testing on Google Play, and more testers are very welcome.
+
+1. Email the Gmail address you use on Google Play to **kiarashapps@gmail.com**. Please don't post it in an issue, because issues are public.
+2. Once you hear back, open the [join link](https://play.google.com/apps/testing/com.lumanight.tv) and choose **Become a tester**. It only works after your address has been added.
+3. Install LumaNight on your phone, tablet or TV with the same Google account.
+4. Please stay in the test for at least 14 days.
+
+## What it does
+
+- **Auto Night Light:** dims and warms the picture in the evening, in three strengths. Changes made by day are only previewed.
+- **Schedule:** the same hours every night, different hours per night, or sunset to sunrise without using your location.
+- **Sleep timer:** slowly gets darker and quieter, then shows a black screen and can pause what's playing.
+- **Black screen:** hides the picture while the sound keeps playing.
+- **Sleep sounds on TV:** rain, ocean, fireplace or a deep hum.
+- **Phone Remote on TV:** change the settings from a phone's browser on your home network. It is off by default and needs the code shown on the TV.
+
+| Phone | Phone Remote |
+|---|---|
+| <img src="docs/phone-home.png" width="220" alt="LumaNight on a phone"> | <img src="docs/tv-phone-remote.png" width="520" alt="The Phone Remote page on a TV"> |
+
+LumaNight draws a layer over the picture. It can't lower the TV's own backlight, and some protected video may not be affected.
+
+## Build it
+
+You need JDK 17 or newer and the Android SDK (platform 37). Android 9 or newer runs it.
+
+```sh
+./gradlew testDebugUnitTest assembleDebug           # phone and tablet
+./gradlew testDebugUnitTest assembleDebug -PtvOnly  # TV, with Phone Remote
+```
+
+Both builds write to the same folder, so copy the first APK before building the second. If a TV hides the "Display over other apps" setting:
+
+```sh
+adb shell appops set com.lumanight.tv SYSTEM_ALERT_WINDOW allow
+```
+
+## Where things are
+
+Code is in `app/src/main/kotlin/com/lumanight/tv`:
+
+| Folder | What it holds |
+|---|---|
+| `ui` | TV and phone screens |
+| `engine` | what the night light should do right now |
+| `scheduler` | nights, hours and sunset |
+| `remote` | the small web server behind Phone Remote |
+
+The Phone Remote page and the Internet permission are in `app/src/tvOnly`, so the phone version has neither. `tools` has the scripts that test the app on emulators.
+
+## Privacy
+
+Nothing is collected or sent to anyone. [Privacy policy](https://greatmanbear.github.io/lumanight-privacy/)

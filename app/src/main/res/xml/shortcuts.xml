@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="toggle"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_toggle"
+        android:shortcutShortLabel="@string/shortcut_toggle"
+        android:shortcutLongLabel="@string/shortcut_toggle_long">
+        <intent
+            android:action="com.lumanight.tv.action.QUICK_TOGGLE"
+            android:targetPackage="com.lumanight.tv"
+            android:targetClass="com.lumanight.tv.QuickActionActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="black"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_black"
+        android:shortcutShortLabel="@string/tile_black_label"
+        android:shortcutLongLabel="@string/tile_black_label">
+        <intent
+            android:action="com.lumanight.tv.action.QUICK_CURTAIN"
+            android:targetPackage="com.lumanight.tv"
+            android:targetClass="com.lumanight.tv.QuickActionActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="timer"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_timer"
+        android:shortcutShortLabel="@string/shortcut_timer"
+        android:shortcutLongLabel="@string/shortcut_timer_long">
+        <intent
+            android:action="com.lumanight.tv.action.QUICK_TIMER"
+            android:targetPackage="com.lumanight.tv"
+            android:targetClass="com.lumanight.tv.QuickActionActivity" />
+    </shortcut>
+</shortcuts>

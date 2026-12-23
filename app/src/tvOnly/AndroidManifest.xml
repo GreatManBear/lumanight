@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in the bundle for TVs (-PtvOnly). The phone version has no network access at all. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- For the optional phone remote: a page this TV shows to phones on the same home network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>

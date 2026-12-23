@@ -96,7 +96,7 @@ class WeeklyScheduleTest {
     @Test
     fun sameStartAndEnd_meansAllDay() {
         val settings = phone.copy(nightStartMinutes = 8 * 60, dayStartMinutes = 8 * 60, wakeFadeMinutes = 30)
-        for (hour in 0..23) assertEquals(phone.customDimPercent, evaluate(settings, at(11, hour, 45)).dimPercent)
+        for (hour in 0..23) assertEquals(phone.dimPercent, evaluate(settings, at(11, hour, 45)).dimPercent)
     }
 
     @Test
@@ -115,7 +115,7 @@ class WeeklyScheduleTest {
 
     @Test
     fun wakeUp_clearsSlowlyAndAlarmsFollowIt() {
-        val settings = phone.copy(wakeFadeMinutes = 30, customDimPercent = 60)
+        val settings = phone.copy(wakeFadeMinutes = 30, dimPercent = 60)
         assertEquals(60, evaluate(settings, at(11, 5, 29)).dimPercent)
         assertEquals(30, evaluate(settings, at(11, 5, 45)).dimPercent)
         assertEquals(2, evaluate(settings, at(11, 5, 59)).dimPercent)
@@ -152,10 +152,12 @@ class WeeklyScheduleTest {
 
     @Test
     fun savedLooks_surviveARoundTrip_andOddNames() {
-        val looks = listOf(SavedLook("Movie | night", 45, 60, "candlelight"), SavedLook("日本", 0, 100, "deep_sleep_red"))
+        val looks = listOf(SavedLook("Movie | night", 45, 60), SavedLook("日本", 0, 100))
         assertEquals(looks, SavedLooks.decode(SavedLooks.encode(looks)))
         assertEquals("a b", SavedLooks.cleanName("  a \n b "))
-        assertEquals("My look 2", SavedLooks.nextName(listOf(SavedLook("My look 1", 1, 1, "warm_amber"))))
+        assertEquals("My look 2", SavedLooks.nextName(listOf(SavedLook("My look 1", 1, 1))))
         assertTrue(SavedLooks.decode("broken\n1|2").isEmpty())
+        // Saved by 1.4.0 with a color.
+        assertEquals(listOf(SavedLook("Old", 45, 0), SavedLook("Red", 60, 90)), SavedLooks.decode("45|80|neutral_dim|Old\n60|90|deep_sleep_red|Red"))
     }
 }

@@ -21,7 +21,6 @@ class HandheldDefaultsTest {
         scheduleEvaluation = ScheduleCalculator.evaluateSchedule(
             ZonedDateTime.of(2026, 12, 21, 23, 0, 0, 0, ZoneId.of("America/New_York")), settings,
         ),
-        capabilities = CapabilityFlags(),
         nowEpochMillis = now,
     )
 
@@ -49,10 +48,8 @@ class HandheldDefaultsTest {
     fun phoneDefaults_onlyDimAndTint() {
         val state = resolve(AppSettings.handheldDefaults().copy(filterEnabled = true))
         assertTrue(state.isFilterActive)
-        assertEquals(30, state.dimPercent)
-        assertEquals(40, state.warmthPercent)
-        assertEquals(0, state.antiFlashPercent)
-        assertEquals(0, state.edgeVignettePercent)
+        assertEquals(10, state.dimPercent)
+        assertEquals(25, state.warmthPercent)
         assertFalse(state.audioConfig.dspEnabled)
         assertNull(state.targetVolumeCapPercent)
         assertEquals(SleepNoiseMode.OFF, state.noiseBedMode)
@@ -90,7 +87,7 @@ class HandheldDefaultsTest {
         val phone = AppSettings.handheldDefaults().copy(scheduleEnabled = true, useSolarSchedule = true)
         val times = ScheduleCalculator.resolveBoundaries(phone, 355, "America/New_York")
         assertEquals(times.eveningStartMinutes, times.nightStartMinutes)
-        assertEquals(30, resolve(phone).dimPercent)
+        assertEquals(phone.dimPercent, resolve(phone).dimPercent)
     }
 
     @Test

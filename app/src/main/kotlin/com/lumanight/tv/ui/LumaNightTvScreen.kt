@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,7 +44,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -57,12 +60,8 @@ import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import com.lumanight.tv.Preview
 import com.lumanight.tv.R
-import com.lumanight.tv.engine.AutoSleepResolver
 import com.lumanight.tv.model.AppSettings
 import com.lumanight.tv.model.AutoLevel
-import com.lumanight.tv.model.ColorSpectrumMode
-import com.lumanight.tv.model.DisplayPanelProfile
-import com.lumanight.tv.model.DisplayPanelSelection
 import com.lumanight.tv.model.DriftEndAction
 import com.lumanight.tv.model.NightPlan
 import com.lumanight.tv.model.SavedLook
@@ -93,14 +92,15 @@ import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.delay
 
-enum class TvPage(val title: String, val caption: String, val advancedOnly: Boolean = false) {
-    TONIGHT("Tonight", "A softer TV every night, by itself"),
-    SCHEDULE("Schedule", "When the night starts and ends"),
-    PICTURE("Picture", "Set your own level", advancedOnly = true),
-    SOUND("Sound", "Quieter nights, clearer voices", advancedOnly = true),
-    PHONE("Phone Remote", "Change these settings from your phone"),
-    HELP("Help", "Permissions, screensaver and privacy"),
+enum class TvPage(val title: String, val advancedOnly: Boolean = false) {
+    TONIGHT("Tonight"),
+    SCHEDULE("Schedule"),
+    PICTURE("Picture", advancedOnly = true),
+    SOUND("Sound", advancedOnly = true),
+    PHONE("Phone Remote"),
+    HELP("Help"),
 }
 
 /** Everything the TV screen can ask for. */
@@ -131,13 +131,9 @@ data class TvActions(
 
     val onDimChange: (Int) -> Unit = {},
     val onWarmthChange: (Int) -> Unit = {},
-    val onColorChange: (ColorSpectrumMode) -> Unit = {},
     val onApplyLook: (SavedLook) -> Unit = {},
     val onSaveLook: () -> Unit = {},
     val onRemoveLook: (String) -> Unit = {},
-    val onSoftenFlashesChange: (Int) -> Unit = {},
-    val onDarkEdgesChange: (Int) -> Unit = {},
-    val onScreenTypeChange: (DisplayPanelSelection) -> Unit = {},
     val onSystemBrightnessChange: (Boolean) -> Unit = {},
     val onSystemBrightnessPercentChange: (Int) -> Unit = {},
     val onClockChange: (Boolean) -> Unit = {},
@@ -145,8 +141,6 @@ data class TvActions(
 
     val onNightSoundChange: (Boolean) -> Unit = {},
     val onSoundProfileChange: (SoundProfilePreset) -> Unit = {},
-    val onVoiceClarityChange: (Int) -> Unit = {},
-    val onBassChange: (Int) -> Unit = {},
     val onLowerVolumeChange: (Boolean) -> Unit = {},
     val onNightVolumeChange: (Int) -> Unit = {},
     val onTimerVolumeChange: (Int) -> Unit = {},
@@ -179,6 +173,7 @@ fun LumaNightTvScreen(uiState: MainUiState, actions: TvActions) {
     var showPrivacyPolicy by rememberSaveable { mutableStateOf(false) }
     val firstFocus = remember { FocusRequester() }
     val menuFocus = remember { FocusRequester() }
+    val pageFocus = remember { FocusRequester() }
     val scroll = rememberScrollState()
 
     BackHandler(
@@ -216,19 +211,22 @@ fun LumaNightTvScreen(uiState: MainUiState, actions: TvActions) {
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        // From the menu, start at the top of the page instead of whatever is level with the entry.
                         // Down on the last row must not jump over to the mode button in the menu.
                         .focusProperties {
+                            onEnter = { if (requestedFocusDirection == FocusDirection.Right) pageFocus.requestFocus(FocusDirection.Down) }
                             onExit = { if (requestedFocusDirection == FocusDirection.Down) cancelFocusChange() }
                         }
                         .focusGroup()
                         .verticalScroll(scroll)
+                        .focusRequester(pageFocus)
+                        .focusGroup()
                         // Room for the focus outline, which the scroll area would cut off.
                         .padding(4.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     CompositionLocalProvider(LocalMenuFocus provides menuFocus) {
                         if (!uiState.capabilities.hasOverlayPermission) PermissionCard(actions)
-                        uiState.statusBannerMessage?.let { MessageCard(it, actions.onDismissStatus) }
                         when (page) {
                             TvPage.TONIGHT -> TonightPage(uiState, actions, firstFocus)
                             TvPage.SCHEDULE -> SchedulePage(uiState, actions)
@@ -243,6 +241,8 @@ fun LumaNightTvScreen(uiState: MainUiState, actions: TvActions) {
             }
         }
 
+        uiState.statusBannerMessage?.let { MessageNote(it, actions.onDismissStatus, Modifier.align(Alignment.BottomCenter)) }
+
         if (uiState.showDisclosureDialog) {
             OverlayDisclosureDialog(
                 onAcceptAndContinue = actions.onAcceptDisclosure,
@@ -251,7 +251,7 @@ fun LumaNightTvScreen(uiState: MainUiState, actions: TvActions) {
         }
         if (uiState.showPermissionHelpDialog) {
             PermissionHelpDialog(
-                brandMenuPath = uiState.capabilities.brandGuidance.overlayMenuPath,
+                brandMenuPath = uiState.capabilities.overlayMenuPath,
                 onOpenGeneralSettings = actions.onOpenTvSettings,
                 onDismiss = actions.onDismissHelp,
             )
@@ -265,8 +265,8 @@ private fun PageHeader(page: TvPage, uiState: MainUiState) {
     val (badge, color) = when {
         uiState.isCurtainActive -> "Black screen" to LumaColors.WarmAmber
         uiState.resolvedState.isFilterActive -> "On" to LumaColors.WarmAmber
-        uiState.preview == Preview.PICTURE -> "Preview" to LumaColors.CalmTeal
-        uiState.settings.isAutomatic -> "Ready for tonight" to LumaColors.CalmTeal
+        uiState.preview == Preview.PICTURE -> "Preview" to LumaColors.SoftCream
+        uiState.settings.isAutomatic -> "Ready for tonight" to LumaColors.SoftCream
         else -> "Off" to LumaColors.MutedSlate
     }
     Row(
@@ -274,14 +274,11 @@ private fun PageHeader(page: TvPage, uiState: MainUiState) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Text(page.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(page.caption, style = MaterialTheme.typography.bodyMedium, color = LumaColors.MutedSlate)
-        }
+        Text(page.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Row(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(color.copy(alpha = 0.14f))
+                .background(LumaColors.ObsidianSurface)
                 .padding(horizontal = 14.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -310,9 +307,8 @@ private fun NavigationRail(
         Text(
             text = "LumaNight",
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = LumaColors.WarmAmber,
-            modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 14.dp),
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 16.dp, top = 2.dp, bottom = 14.dp),
         )
         pages.forEach { page ->
             val isSelected = page == selected
@@ -338,7 +334,7 @@ private fun NavigationRail(
         }
         Spacer(Modifier.weight(1f))
         TvActionButton(
-            text = if (advanced) "Simple View" else "More Settings",
+            text = if (advanced) "Fewer Settings" else "More Settings",
             onClick = { onAdvancedChange(!advanced) },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -352,56 +348,45 @@ private fun TonightPage(uiState: MainUiState, actions: TvActions, firstFocus: Fo
     val isOn = resolved.isFilterActive
     val context = LocalContext.current
 
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        BigCard(
-            title = "Auto Night Light",
-            line = if (settings.isAutomatic || isOn) {
-                nightStatus(context, settings, uiState.scheduleEvaluation, uiState.now)
-            } else {
-                "Press OK once. Every night the TV gets softer and quieter by itself."
-            },
-            highlighted = settings.isAutomatic,
-            onClick = { actions.onAutoNightChange(!settings.isAutomatic) },
-            modifier = Modifier.weight(1.9f).focusRequester(firstFocus),
-            checked = settings.isAutomatic,
-        )
-        BigCard(
-            title = "Black Screen",
-            line = "Sound keeps playing. OK brings the picture back.",
-            highlighted = false,
-            onClick = actions.onBlackScreen,
-            modifier = Modifier.weight(1f),
-        )
-    }
-
-    SectionTitle(
-        "How Strong",
-        if (settings.autoModeEnabled) {
-            "Choosing one shows it for a few seconds. It waits for the night."
+    BigSwitch(
+        title = "Auto Night Light",
+        line = if (settings.isAutomatic || isOn) {
+            nightStatus(context, settings, uiState.scheduleEvaluation, uiState.now)
         } else {
-            val (dim, warmth) = settings.nightLevels
-            "You use your own level: $dim% darker, $warmth% warm. Choose Auto 1, 2 or 3 to go back."
+            "Press OK once. Every night the TV gets softer and quieter by itself."
         },
+        checked = settings.isAutomatic,
+        onClick = { actions.onAutoNightChange(!settings.isAutomatic) },
+        modifier = Modifier.focusRequester(firstFocus),
     )
-    TvChoiceGrid(items = AutoLevel.entries, columns = 3, spacing = 14) { level, mod ->
+    TvChoiceGrid(items = AutoLevel.entries, columns = 3, spacing = 12) { level, mod ->
         TvLevelCard(
             level = level,
-            selected = settings.autoModeEnabled && settings.autoLevel == level,
+            selected = settings.chosenLevel == level,
             onClick = { actions.onAutoLevelChange(level) },
             modifier = mod,
         )
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        TvActionButton(text = if (isOn) "Turn Off Now" else "Turn On Now", onClick = actions.onToggleNow)
-        TvActionButton(text = "Preview", enabled = !isOn, onClick = actions.onPreview)
+    if (settings.chosenLevel == null) {
+        val (dim, warmth) = settings.levels
+        Text(
+            "You use your own level: $dim% dim, $warmth% warm.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = LumaColors.MutedSlate,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TvActionButton(if (isOn) "Turn Off Now" else "Turn On Now", actions.onToggleNow, Modifier.weight(1f))
+        TvActionButton("Preview", actions.onPreview, Modifier.weight(1f), enabled = !isOn)
+        TvActionButton("Black Screen", actions.onBlackScreen, Modifier.weight(1f))
     }
 
     TvSectionCard {
         val left = resolved.driftRemainingMinutes
         TvCardText(
             title = "Sleep Timer",
-            subtitle = left?.let { "$it min left" } ?: "Slowly gets darker and quieter while you fall asleep.",
-            subtitleColor = if (left != null) LumaColors.CalmTeal else LumaColors.MutedSlate,
+            subtitle = left?.let { if (it > 0) "$it min left" else "Finished. Clears in the morning" },
         )
         if (left == null) {
             TvChoiceGrid(items = AppSettings.DRIFT_DURATION_OPTIONS.filter { it > 0 }, columns = 4) { minutes, mod ->
@@ -448,7 +433,7 @@ private fun SleepSoundCard(settings: AppSettings, actions: TvActions) {
     TvSectionCard {
         TvCardText(
             title = "Sleep Sound",
-            subtitle = "Plays quietly under your show at night. Choosing one lets you hear it for a few seconds.",
+            subtitle = "Plays quietly under your show at night",
         )
         TvChoiceGrid(items = SleepNoiseMode.entries, columns = 5, spacing = 8) { mode, mod ->
             TvActionButton(
@@ -472,57 +457,34 @@ private fun SleepSoundCard(settings: AppSettings, actions: TvActions) {
 }
 
 @Composable
-private fun BigCard(
-    title: String,
-    line: String,
-    highlighted: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    checked: Boolean? = null,
-) {
+private fun BigSwitch(title: String, line: String, checked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(20.dp)
     Surface(
         onClick = onClick,
-        modifier = modifier.height(112.dp),
-        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(22.dp)),
+        modifier = modifier.fillMaxWidth(),
+        shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (highlighted) LumaColors.WarmAmberDark else LumaColors.ObsidianSurface,
+            containerColor = LumaColors.ObsidianSurface,
             contentColor = LumaColors.SoftCream,
-            focusedContainerColor = if (highlighted) LumaColors.WarmAmberDark else LumaColors.ObsidianSurfaceElevated,
+            focusedContainerColor = LumaColors.ObsidianSurfaceElevated,
             focusedContentColor = LumaColors.SoftCream,
         ),
         border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(BorderStroke(3.dp, LumaColors.SoftCream), shape = RoundedCornerShape(22.dp)),
+            focusedBorder = Border(BorderStroke(3.dp, LumaColors.SoftCream), shape = shape),
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    title,
-                    style = if (checked != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (highlighted) LumaColors.WarmAmber else LumaColors.SoftCream,
-                )
-                Text(
-                    line,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (highlighted) LumaColors.SoftCream else LumaColors.MutedSlate,
-                )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text(line, style = MaterialTheme.typography.bodyLarge, color = LumaColors.MutedSlate)
             }
-            if (checked != null) Switch(checked = checked, onCheckedChange = null, colors = tvSwitchColors())
+            Switch(checked = checked, onCheckedChange = null, colors = tvSwitchColors())
         }
-    }
-}
-
-@Composable
-private fun SectionTitle(title: String, subtitle: String? = null) {
-    Column(Modifier.padding(top = 4.dp, start = 4.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LumaColors.MutedSlate) }
     }
 }
 
@@ -708,7 +670,7 @@ private fun ScheduleNights(settings: AppSettings, actions: TvActions) {
 private fun PicturePage(uiState: MainUiState, actions: TvActions) {
     val settings = uiState.settings
     val caps = uiState.capabilities
-    val levels = AutoSleepResolver.steadyLevels(settings)
+    val (dim, warmth) = settings.levels
 
     TvSectionCard {
         Row(
@@ -735,7 +697,7 @@ private fun PicturePage(uiState: MainUiState, actions: TvActions) {
     }
     TvStepperBar(
         label = "Dim",
-        value = levels.dimPercent,
+        value = dim,
         minValue = 0,
         maxValue = AppSettings.MAX_DIM_PERCENT,
         step = 5,
@@ -743,61 +705,13 @@ private fun PicturePage(uiState: MainUiState, actions: TvActions) {
     )
     TvStepperBar(
         label = "Warmth",
-        value = levels.warmthPercent,
+        value = warmth,
         minValue = 0,
         maxValue = AppSettings.MAX_WARMTH_PERCENT,
         step = 5,
         onValueChange = actions.onWarmthChange,
     )
-    TvSectionCard {
-        TvCardText("Color", "Amber is like a phone's night light. Red is much stronger.")
-        TvChoiceGrid(items = ColorSpectrumMode.entries, columns = 4) { mode, mod ->
-            TvActionButton(
-                text = mode.title,
-                selected = levels.spectrum == mode,
-                onClick = { actions.onColorChange(mode) },
-                modifier = mod,
-            )
-        }
-    }
     MyLooksCard(settings, actions)
-
-    SectionTitle("Fine-Tuning")
-    TvStepperBar(
-        label = "Soften Bright Flashes",
-        subtitle = "Calms sudden white scenes. Too much looks foggy.",
-        value = levels.antiFlashPercent,
-        minValue = 0,
-        maxValue = AppSettings.MAX_ANTI_FLASH_PERCENT,
-        step = 5,
-        onValueChange = actions.onSoftenFlashesChange,
-    )
-    TvStepperBar(
-        label = "Darker Edges",
-        subtitle = "Tones down channel logos and tickers",
-        value = levels.edgeVignettePercent,
-        minValue = 0,
-        maxValue = AppSettings.MAX_EDGE_VIGNETTE_PERCENT,
-        step = 5,
-        onValueChange = actions.onDarkEdgesChange,
-    )
-    TvSectionCard {
-        val detected = when (caps.panelDetection.detectedProfile) {
-            DisplayPanelProfile.OLED -> "OLED"
-            DisplayPanelProfile.PROJECTOR -> "a projector"
-            else -> "an LED TV"
-        }
-        TvCardText("Screen Type", "Keeps black areas black. Automatic thinks this is $detected.")
-        val chosen = DisplayPanelSelection.fromId(settings.displayPanelSelectionId)
-        TvChoiceGrid(items = screenTypes, columns = 4) { (selection, label), mod ->
-            TvActionButton(
-                text = label,
-                selected = chosen == selection || (label == "LED" && screenTypes.none { it.first == chosen }),
-                onClick = { actions.onScreenTypeChange(selection) },
-                modifier = mod,
-            )
-        }
-    }
     if (caps.hasWriteSettingsPermission) {
         TvToggleRow(
             title = "Lower Android's Brightness Too",
@@ -824,8 +738,7 @@ private fun PicturePage(uiState: MainUiState, actions: TvActions) {
         ) {
             TvCardText(
                 "TV Backlight",
-                "Android TV doesn't let apps change the backlight, so LumaNight darkens the picture itself. " +
-                    "The real backlight is in your TV's own picture settings.",
+                "Apps can't change it, but you can: it's in your TV's own picture settings.",
                 modifier = Modifier.weight(1f),
             )
             TvActionButton(text = "Open Settings", onClick = actions.onOpenPictureSettings)
@@ -839,13 +752,6 @@ private fun PicturePage(uiState: MainUiState, actions: TvActions) {
     )
 }
 
-private val screenTypes = listOf(
-    DisplayPanelSelection.AUTO to "Automatic",
-    DisplayPanelSelection.OLED to "OLED",
-    DisplayPanelSelection.VA_MINI_LED to "LED",
-    DisplayPanelSelection.PROJECTOR to "Projector",
-)
-
 @Composable
 private fun MyLooksCard(settings: AppSettings, actions: TvActions) {
     var removing by remember { mutableStateOf(false) }
@@ -858,8 +764,7 @@ private fun MyLooksCard(settings: AppSettings, actions: TvActions) {
             TvChoiceGrid(items = settings.savedLooks, columns = 3) { look, mod ->
                 TvActionButton(
                     text = "${look.name} (${look.dimPercent}% / ${look.warmthPercent}%)",
-                    selected = !removing && !settings.autoModeEnabled && settings.dimPercent == look.dimPercent &&
-                        settings.warmthPercent == look.warmthPercent && settings.colorSpectrumModeId == look.spectrumId,
+                    selected = !removing && !settings.autoModeEnabled && settings.levels == look.dimPercent to look.warmthPercent,
                     onClick = {
                         if (removing) actions.onRemoveLook(look.name) else actions.onApplyLook(look)
                         removing = false
@@ -914,28 +819,6 @@ private fun SoundPage(uiState: MainUiState, actions: TvActions) {
                 )
             }
         }
-        TvStepperBar(
-            label = "Voices",
-            subtitle = "Lifts speech so you can keep the volume lower",
-            value = settings.dialogueClarityDb,
-            minValue = AppSettings.MIN_DIALOGUE_DB,
-            maxValue = AppSettings.MAX_DIALOGUE_DB,
-            step = 1,
-            valueSuffix = " dB",
-            signedPrefix = true,
-            onValueChange = actions.onVoiceClarityChange,
-        )
-        TvStepperBar(
-            label = "Bass",
-            subtitle = "Less bass means less rumble through walls and floors",
-            value = settings.subBassCutDb,
-            minValue = AppSettings.MIN_SUB_BASS_DB,
-            maxValue = AppSettings.MAX_SUB_BASS_DB,
-            step = 1,
-            valueSuffix = " dB",
-            signedPrefix = true,
-            onValueChange = actions.onBassChange,
-        )
     }
 
     TvToggleRow(
@@ -1116,18 +999,26 @@ private fun PermissionCard(actions: TvActions) {
     }
 }
 
+/** Over the bottom of the page, so nothing moves and it can be read wherever the page is scrolled to. */
 @Composable
-private fun MessageCard(message: String, onDismiss: () -> Unit) {
-    TvSectionCard(containerColor = LumaColors.ObsidianSurfaceElevated) {
-        Row(
-            modifier = Modifier.leftGoesToMenu(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(message, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            TvActionButton(text = "OK", onClick = onDismiss)
-        }
+private fun MessageNote(message: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    LaunchedEffect(message) {
+        delay(maxOf(5_000L, message.length * 80L))
+        onDismiss()
     }
+    Text(
+        message,
+        style = MaterialTheme.typography.bodyLarge,
+        color = LumaColors.SoftCream,
+        modifier = modifier
+            .padding(24.dp)
+            .widthIn(max = 640.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(LumaColors.ObsidianSurfaceElevated)
+            .border(1.dp, LumaColors.CardBorder, RoundedCornerShape(18.dp))
+            .padding(horizontal = 20.dp, vertical = 14.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 @Composable

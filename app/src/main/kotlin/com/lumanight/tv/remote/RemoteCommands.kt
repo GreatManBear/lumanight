@@ -2,7 +2,6 @@ package com.lumanight.tv.remote
 
 import com.lumanight.tv.LumaNightApplication
 import com.lumanight.tv.engine.AutoSleepResolver
-import com.lumanight.tv.engine.CapabilityFlags
 import com.lumanight.tv.model.AppSettings
 import com.lumanight.tv.model.AutoLevel
 import com.lumanight.tv.model.DriftEndAction
@@ -23,10 +22,8 @@ internal class RemoteCommands(private val app: LumaNightApplication) {
     fun state(): String = onMain {
         val settings = app.settingsRepository.settingsFlow.first()
         val night = app.evaluateNow(settings)
-        val resolved = AutoSleepResolver.resolveEffectiveState(
-            settings, night, CapabilityFlags(), System.currentTimeMillis(),
-        )
-        val (dim, warmth) = settings.nightLevels
+        val resolved = AutoSleepResolver.resolveEffectiveState(settings, night, System.currentTimeMillis())
+        val (dim, warmth) = settings.levels
         val fixedHours = !settings.useSolarSchedule && settings.scheduleRepeat == ScheduleRepeat.EVERY_NIGHT
         remoteJson(
             "allowed" to app.overlayManager.hasOverlayPermission(),
@@ -34,7 +31,7 @@ internal class RemoteCommands(private val app: LumaNightApplication) {
             "on" to night.effectiveEnabled,
             "black" to app.overlayManager.isCurtainActiveFlow.value,
             "status" to nightStatus(app, settings, night),
-            "level" to if (settings.autoModeEnabled) settings.autoLevel.id else "",
+            "level" to (settings.chosenLevel?.id ?: ""),
             "dim" to dim,
             "warmth" to warmth,
             "sound" to if (settings.autoAmbientBedEnabled) settings.sleepNoiseModeId else SleepNoiseMode.OFF.id,
@@ -77,7 +74,7 @@ internal class RemoteCommands(private val app: LumaNightApplication) {
             "quiet" -> repository.setAutoVolumeDriftEnabled(on)
             "timer" -> {
                 val minutes = number.within(0..AppSettings.MAX_DRIFT_DURATION_MINUTES) ?: return@onMain false
-                if (minutes == 0) repository.cancelSleepDrift() else app.startSleepTimer(minutes)
+                app.startSleepTimer(minutes)
             }
             "extend" -> repository.extendSleepDrift(AppSettings.DRIFT_EXTEND_MINUTES)
             "timerEnd" -> repository.setDriftEndAction(

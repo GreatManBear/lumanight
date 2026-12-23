@@ -2,9 +2,6 @@ package com.lumanight.tv.engine
 
 import com.lumanight.tv.model.AppSettings
 import com.lumanight.tv.model.AutoLevel
-import com.lumanight.tv.model.ColorSpectrumMode
-import com.lumanight.tv.model.DisplayPanelProfile
-import com.lumanight.tv.model.DisplayPanelSelection
 import com.lumanight.tv.model.DriftEndAction
 import com.lumanight.tv.model.SleepNoiseMode
 import com.lumanight.tv.scheduler.ScheduleCalculator
@@ -29,7 +26,7 @@ class AutoSleepResolverTest {
     private fun resolveAt(settings: AppSettings, hour: Int, minute: Int): ResolvedNightState {
         val now = ZonedDateTime.of(2026, 12, 21, hour, minute, 0, 0, ZoneId.of("America/New_York"))
         return AutoSleepResolver.resolveEffectiveState(
-            settings, ScheduleCalculator.evaluateSchedule(now, settings), CapabilityFlags(), now.toInstant().toEpochMilli(),
+            settings, ScheduleCalculator.evaluateSchedule(now, settings), now.toInstant().toEpochMilli(),
         )
     }
 
@@ -53,7 +50,7 @@ class AutoSleepResolverTest {
             check(20 * 60..23 * 60, direction = 1)
             check(6 * 60..6 * 60 + 59, direction = -1)
             val lastMinute = resolveAt(settings, 6, 59)
-            assertTrue(lastMinute.dimPercent <= 3 && lastMinute.edgeVignettePercent <= 2)
+            assertTrue(lastMinute.dimPercent <= 3 && lastMinute.warmthPercent <= 3)
         }
     }
 
@@ -68,34 +65,28 @@ class AutoSleepResolverTest {
 
     private fun resolveOn(
         settings: AppSettings,
-        capabilities: CapabilityFlags = CapabilityFlags(),
         now: Long = 1_000_000L,
-    ) = AutoSleepResolver.resolveEffectiveState(settings.copy(filterEnabled = true), lateNightScheduleEval(false), capabilities, now)
+    ) = AutoSleepResolver.resolveEffectiveState(settings.copy(filterEnabled = true), lateNightScheduleEval(false), now)
 
     @Test
-    fun autoLevels_areAmberAndGetStrongerInOrder() {
+    fun autoLevels_getStrongerInOrder() {
         val states = AutoLevel.entries.map { resolveOn(AppSettings(autoLevelId = it.id)) }
-        states.forEach { assertEquals(ColorSpectrumMode.WARM_AMBER, it.spectrumMode) }
         assertEquals(AutoLevel.entries.map { it.dimPercent }, states.map { it.dimPercent })
         assertEquals(AutoLevel.entries.map { it.warmthPercent }, states.map { it.warmthPercent })
         assertEquals(states.map { it.dimPercent }.sorted().distinct(), states.map { it.dimPercent })
-        // The default stays close to a phone's night light: mostly warmth, hardly any dimming, no haze.
-        val gentle = resolveOn(AppSettings())
-        assertTrue(gentle.dimPercent <= 15)
-        states.forEach { assertEquals(0, it.antiFlashPercent + it.edgeVignettePercent) }
+        // The default stays close to a phone's night light: mostly warmth, hardly any dimming.
+        assertTrue(resolveOn(AppSettings()).dimPercent <= 10)
     }
 
     @Test
     fun autoLevel_decidesTheNight_whateverWasSetByHandBefore() {
         for (level in AutoLevel.entries) {
             val settings = AppSettings(
-                scheduleEnabled = true, autoLevelId = level.id, selectedNightPresetId = "deep_sleep",
-                colorSpectrumModeId = ColorSpectrumMode.DEEP_SLEEP_RED.id, dimPercent = 77, warmthPercent = 99,
+                scheduleEnabled = true, autoLevelId = level.id, dimPercent = 77, warmthPercent = 99,
             )
             val night = resolveAt(settings, 23, 30)
             assertEquals(level.dimPercent, night.dimPercent)
             assertEquals(level.warmthPercent, night.warmthPercent)
-            assertEquals(ColorSpectrumMode.WARM_AMBER, night.spectrumMode)
         }
     }
 
@@ -120,17 +111,6 @@ class AutoSleepResolverTest {
     }
 
     @Test
-    fun steadyLevels_matchWhatTheLevelShows() {
-        val levels = AutoSleepResolver.steadyLevels(AppSettings(autoLevelId = AutoLevel.MEDIUM.id))
-        assertEquals(AutoLevel.MEDIUM.dimPercent, levels.dimPercent)
-        assertEquals(AutoLevel.MEDIUM.warmthPercent, levels.warmthPercent)
-        assertEquals(ColorSpectrumMode.WARM_AMBER, levels.spectrum)
-        val byHand = AutoSleepResolver.steadyLevels(AppSettings(autoModeEnabled = false, dimPercent = 20, warmthPercent = 10))
-        assertEquals(20, byHand.dimPercent)
-        assertEquals(10, byHand.warmthPercent)
-    }
-
-    @Test
     fun timer_getsDarkerAndQuieterAndPausesAtTheEnd() {
         val start = 10_000_000L
         val settings = AppSettings(
@@ -141,7 +121,6 @@ class AutoSleepResolverTest {
         assertEquals(20, early.targetVolumeCapPercent)
         assertFalse(early.shouldTriggerMediaPause)
         val done = resolveOn(settings, now = start + 60 * 60_000L)
-        assertEquals(ColorSpectrumMode.WARM_AMBER, done.spectrumMode)
         assertEquals(AutoLevel.GENTLE.dimPercent + AppSettings.TIMER_EXTRA_DIM_PERCENT, done.dimPercent)
         assertEquals(8, done.targetVolumeCapPercent)
         assertTrue(done.shouldTriggerMediaPause)
@@ -149,35 +128,9 @@ class AutoSleepResolverTest {
     }
 
     @Test
-    fun hdrAndDarkRoom_dimALittleMoreButStayInProportion() {
-        val bright = CapabilityFlags(isHdrCurrentlyActive = true, ambientLux = 1.2f)
-        assertEquals(2 * (AutoLevel.GENTLE.dimPercent / 3), resolveOn(AppSettings(), bright).extraDimBoostPercent)
-        assertEquals(22, resolveOn(AppSettings(autoLevelId = AutoLevel.STRONG.id), bright).extraDimBoostPercent)
-    }
-
-    @Test
     fun sleepSoundSwitchedOnWithoutAChoice_playsRain() {
         assertEquals(SleepNoiseMode.SOFT_RAIN, resolveOn(AppSettings(sleepNoiseModeId = SleepNoiseMode.OFF.id)).noiseBedMode)
         assertEquals(SleepNoiseMode.OFF, resolveOn(AppSettings(autoAmbientBedEnabled = false)).noiseBedMode)
-    }
-
-    @Test
-    fun disablingAutoBlueLight_forcesNeutralDimAndZeroWarmth() {
-        val settings = AppSettings(
-            filterEnabled = true,
-            autoModeEnabled = true,
-            autoBlueLightEnabled = false,
-        )
-
-        val resolved = AutoSleepResolver.resolveEffectiveState(
-            settings = settings,
-            scheduleEvaluation = lateNightScheduleEval(active = false),
-            capabilities = CapabilityFlags(),
-            nowEpochMillis = 1_000_000L,
-        )
-
-        assertEquals(ColorSpectrumMode.NEUTRAL_DIM, resolved.spectrumMode)
-        assertEquals(0, resolved.warmthPercent)
     }
 
     @Test
@@ -189,109 +142,42 @@ class AutoSleepResolverTest {
             driftStartEpochMillis = startMillis,
             autoModeEnabled = false,
             driftEndActionId = DriftEndAction.CURTAIN_AND_PAUSE.id,
-            edgeVignettePercent = 25,
             driftCompletedHandled = false,
         )
 
         val completed = AutoSleepResolver.resolveEffectiveState(
             settings = settings,
             scheduleEvaluation = lateNightScheduleEval(active = false),
-            capabilities = CapabilityFlags(),
             nowEpochMillis = startMillis + (30 * 60_000L),
         )
 
         assertTrue(completed.shouldEngageSleepCurtain)
         assertTrue(completed.shouldTriggerMediaPause)
-        assertEquals(25, completed.edgeVignettePercent)
     }
 
     @Test
-    fun panelOptimization_appliesOledVaIpsTnAndProjectorTuningCorrectly() {
-        val oledSettings = AppSettings(
-            filterEnabled = true,
-            autoModeEnabled = false,
-            displayPanelSelectionId = DisplayPanelSelection.OLED.id,
-            edgeVignettePercent = 15,
-        )
-        val oledResolved = AutoSleepResolver.resolveEffectiveState(
-            settings = oledSettings,
-            scheduleEvaluation = lateNightScheduleEval(active = false),
-            capabilities = CapabilityFlags(),
-            nowEpochMillis = 1_000_000L,
-        )
-        assertEquals(DisplayPanelProfile.OLED, oledResolved.effectivePanelProfile)
-        assertEquals(0f, oledResolved.blackFloorLiftScale, 0.001f)
-        assertTrue(oledResolved.fastOledBurnInOrbit)
-        assertEquals(25, oledResolved.edgeVignettePercent)
-
-        val vaSettings = AppSettings(
-            filterEnabled = true,
-            autoModeEnabled = false,
-            displayPanelSelectionId = DisplayPanelSelection.VA_MINI_LED.id,
-            systemBrightnessSyncEnabled = true,
-            systemBrightnessPercent = 15,
-            hdrExtraDimPercent = 12,
-            antiFlashSoftenerPercent = 12,
-        )
-        val vaResolved = AutoSleepResolver.resolveEffectiveState(
-            settings = vaSettings,
-            scheduleEvaluation = lateNightScheduleEval(active = false),
-            capabilities = CapabilityFlags(isHdrCurrentlyActive = true),
-            nowEpochMillis = 1_000_000L,
-        )
-        assertEquals(DisplayPanelProfile.VA_MINI_LED, vaResolved.effectivePanelProfile)
-        assertEquals(15, vaResolved.systemBrightnessPercent)
-        assertEquals(17, vaResolved.extraDimBoostPercent)
-        assertEquals(20, vaResolved.antiFlashPercent)
-
-        val ipsResolved = AutoSleepResolver.resolveEffectiveState(
-            settings = AppSettings(
-                filterEnabled = true,
-                autoModeEnabled = false,
-                displayPanelSelectionId = DisplayPanelSelection.IPS_ADS.id,
-                edgeVignettePercent = 15,
-                systemBrightnessSyncEnabled = true,
-                systemBrightnessPercent = 20,
+    fun finishedTimer_clearsTheNextMorning() {
+        val zone = ZoneId.of("America/New_York")
+        fun morningAfter(day: Int, hour: Int, minutes: Int) = ScheduleCalculator.morningAfterTimer(
+            AppSettings(
+                driftDurationMinutes = minutes,
+                driftStartEpochMillis = ZonedDateTime.of(2026, 12, day, hour, 0, 0, 0, zone).toInstant().toEpochMilli(),
             ),
-            scheduleEvaluation = lateNightScheduleEval(active = false),
-            capabilities = CapabilityFlags(),
-            nowEpochMillis = 1_000_000L,
+            zone,
         )
-        assertTrue(ipsResolved.cornerGlowMaskActive)
-        assertEquals(0f, ipsResolved.blackFloorLiftScale, 0.001f)
-        assertEquals(23, ipsResolved.edgeVignettePercent)
-        assertEquals(15, ipsResolved.systemBrightnessPercent)
+        val next = ZonedDateTime.of(2026, 12, 22, 7, 0, 0, 0, zone)
+        assertEquals(next, morningAfter(21, 22, 60))
+        assertEquals(next, morningAfter(22, 1, 90))
+        // A nap that ends after 7 AM keeps its dimming until the next day.
+        assertEquals(next, morningAfter(21, 7, 30))
+    }
 
-        val tnResolved = AutoSleepResolver.resolveEffectiveState(
-            settings = AppSettings(
-                filterEnabled = true,
-                autoModeEnabled = false,
-                warmthPercent = 50,
-                displayPanelSelectionId = DisplayPanelSelection.TN_LCD.id,
-                tnBedVerticalCompPercent = 18,
-            ),
-            scheduleEvaluation = lateNightScheduleEval(active = false),
-            capabilities = CapabilityFlags(),
-            nowEpochMillis = 1_000_000L,
-        )
-        assertEquals(18, tnResolved.verticalViewingCompPercent)
-        assertEquals(60, tnResolved.warmthPercent)
-
-        val projectorResolved = AutoSleepResolver.resolveEffectiveState(
-            settings = AppSettings(
-                filterEnabled = true,
-                autoModeEnabled = false,
-                antiFlashSoftenerPercent = 15,
-                edgeVignettePercent = 10,
-                displayPanelSelectionId = DisplayPanelSelection.PROJECTOR.id,
-            ),
-            scheduleEvaluation = lateNightScheduleEval(active = false),
-            capabilities = CapabilityFlags(),
-            nowEpochMillis = 1_000_000L,
-        )
-        assertEquals(DisplayPanelProfile.PROJECTOR, projectorResolved.effectivePanelProfile)
-        assertEquals(0f, projectorResolved.blackFloorLiftScale, 0.001f)
-        assertEquals(25, projectorResolved.antiFlashPercent)
-        assertEquals(16, projectorResolved.edgeVignettePercent)
+    @Test
+    fun ownLevel_isUsedOnlyWithoutAnAutoLevel() {
+        assertEquals(40 to 60, AppSettings(autoModeEnabled = false, dimPercent = 40, warmthPercent = 60).levels)
+        assertEquals(10 to 25, AppSettings(dimPercent = 40, warmthPercent = 60).levels)
+        val phone = AppSettings.handheldDefaults()
+        assertEquals(AutoLevel.GENTLE, phone.chosenLevel)
+        assertEquals(null, phone.copy(dimPercent = 11).chosenLevel)
     }
 }

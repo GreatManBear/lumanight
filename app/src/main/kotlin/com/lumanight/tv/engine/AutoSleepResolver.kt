@@ -2,29 +2,13 @@ package com.lumanight.tv.engine
 
 import com.lumanight.tv.audio.VolumeTargetCalculator
 import com.lumanight.tv.model.AppSettings
-import com.lumanight.tv.model.ColorSpectrumMode
 import com.lumanight.tv.model.CompressionStrength
-import com.lumanight.tv.model.DisplayPanelProfile
-import com.lumanight.tv.model.DisplayPanelSelection
 import com.lumanight.tv.model.DriftEndAction
 import com.lumanight.tv.model.DspAttachMode
-import com.lumanight.tv.model.ManualLevels
 import com.lumanight.tv.model.SleepNoiseMode
-import com.lumanight.tv.scheduler.ScheduleCalculator
 import com.lumanight.tv.scheduler.ScheduleEvaluation
 import com.lumanight.tv.scheduler.SchedulePhase
 import kotlin.math.roundToInt
-
-/**
- * Pure hardware-independent subset of detected capabilities used by [AutoSleepResolver].
- */
-data class CapabilityFlags(
-    val isHdrCurrentlyActive: Boolean = false,
-    val ambientLux: Float? = null,
-    val isVolumeFixed: Boolean = false,
-    val supportsGlobalSession0Dsp: Boolean = false,
-    val detectedPanelProfile: DisplayPanelProfile = DisplayPanelProfile.BALANCED_LCD,
-)
 
 data class ResolvedAudioConfig(
     val dspEnabled: Boolean,
@@ -43,10 +27,6 @@ data class ResolvedNightState(
     val isFilterActive: Boolean,
     val dimPercent: Int,
     val warmthPercent: Int,
-    val spectrumMode: ColorSpectrumMode,
-    val antiFlashPercent: Int,
-    val edgeVignettePercent: Int,
-    val extraDimBoostPercent: Int,
     val systemBrightnessSyncEnabled: Boolean,
     val systemBrightnessPercent: Int,
     /** 0 = the person's own brightness, 1 = fully at [systemBrightnessPercent]. Follows the schedule's fades. */
@@ -59,19 +39,9 @@ data class ResolvedNightState(
     val noiseBedMode: SleepNoiseMode,
     val noiseBedLevelPercent: Int,
     val audioConfig: ResolvedAudioConfig,
-    val effectivePanelProfile: DisplayPanelProfile,
-    val panelOptimizationActive: Boolean,
-    val blackFloorLiftScale: Float,
-    val warmthTintFloorScale: Float,
-    val cornerGlowMaskActive: Boolean,
-    val verticalViewingCompPercent: Int,
-    val fastOledBurnInOrbit: Boolean,
 )
 
-/**
- * Pure resolution engine combining user preferences, schedule phase, sleep drift timer,
- * and live TV capability telemetry (HDR spikes, ambient light) into exact runtime parameters.
- */
+/** Works out what the screen and the sound should do right now, from the settings, the schedule and the sleep timer. */
 object AutoSleepResolver {
 
     fun computeDriftProgress(
@@ -102,7 +72,6 @@ object AutoSleepResolver {
     fun resolveEffectiveState(
         settings: AppSettings,
         scheduleEvaluation: ScheduleEvaluation,
-        capabilities: CapabilityFlags,
         nowEpochMillis: Long,
     ): ResolvedNightState {
         val isFilterActive = if (settings.isAutomatic) {
@@ -125,120 +94,12 @@ object AutoSleepResolver {
         val (targetDim, targetWarmth) = if (settings.isAutomatic) {
             scheduleEvaluation.fullDimPercent to scheduleEvaluation.fullWarmthPercent
         } else {
-            settings.manualLevels
+            settings.levels
         }
         val fade = scheduleEvaluation.takeIf { settings.isAutomatic && isFilterActive }
-        val strength = fade?.strength ?: 1f
-
-        val auto = settings.autoLevel.takeIf { settings.autoModeEnabled }
-        val resolvedDim = timerDim(fade?.fadedIn(fade.fadeFromDimPercent, targetDim) ?: targetDim, driftProgress)
-        val fadedWarmth = fade?.fadedIn(fade.fadeFromWarmthPercent, targetWarmth) ?: targetWarmth
-        val resolvedSpectrum = when {
-            auto == null -> ColorSpectrumMode.fromId(settings.colorSpectrumModeId)
-            settings.autoBlueLightEnabled -> ColorSpectrumMode.WARM_AMBER
-            else -> ColorSpectrumMode.NEUTRAL_DIM
-        }
-        val resolvedWarmth = if (auto != null && !settings.autoBlueLightEnabled) 0 else fadedWarmth
-        val resolvedAntiFlash = if (auto == null) settings.antiFlashSoftenerPercent else 0
-        val resolvedVignette = if (auto == null) settings.edgeVignettePercent else 0
-
-        val smartSensorsActive = !settings.autoModeEnabled || settings.autoSmartSensorsAndHdrEnabled
-        // In Auto the extras stay in proportion, so a gentle night never turns dark by itself.
-        val mostExtraDim = if (auto != null) resolvedDim / 3 else AppSettings.MAX_HDR_EXTRA_DIM_PERCENT
-        val hdrBoost = if (smartSensorsActive && capabilities.isHdrCurrentlyActive) {
-            settings.hdrExtraDimPercent.coerceIn(0, mostExtraDim)
-        } else {
-            0
-        }
-        val luxBoost = if (
-            smartSensorsActive &&
-            settings.ambientLightAutoBoostEnabled &&
-            capabilities.ambientLux != null &&
-            capabilities.ambientLux < 5f
-        ) {
-            minOf(10, mostExtraDim)
-        } else {
-            0
-        }
-        val effectivePanelProfile = DisplayPanelSelection.fromId(settings.displayPanelSelectionId).forcedProfile
-            ?: capabilities.detectedPanelProfile
-        val panelTuningOn = settings.panelNightOptimizationEnabled
-        // Panel tuning refines these two effects but never switches them on.
-        val antiFlashWanted = resolvedAntiFlash > 0
-        val vignetteWanted = resolvedVignette > 0
-
-        var finalWarmth = resolvedWarmth
-        var finalAntiFlash = resolvedAntiFlash
-        var finalVignette = resolvedVignette
-        var finalHdrBoost = hdrBoost
-        var finalSystemBrightnessPercent = settings.systemBrightnessPercent
-        var blackFloorLiftScale = 1f
-        var warmthTintFloorScale = 1f
-        var cornerGlowMaskActive = false
-        var verticalViewingCompPercent = 0
-        var fastOledBurnInOrbit = false
-
-        if (panelTuningOn) {
-            when (effectivePanelProfile) {
-                DisplayPanelProfile.OLED -> {
-                    blackFloorLiftScale = 0f
-                    warmthTintFloorScale = 0.62f
-                    if (vignetteWanted) {
-                        finalVignette += 10
-                    }
-                    fastOledBurnInOrbit = true
-                }
-
-                DisplayPanelProfile.VA_MINI_LED -> {
-                    blackFloorLiftScale = 0.65f
-                    warmthTintFloorScale = 0.95f
-                    if (antiFlashWanted) {
-                        finalAntiFlash += 8
-                    }
-                    if (smartSensorsActive && capabilities.isHdrCurrentlyActive) {
-                        finalHdrBoost = (finalHdrBoost + 5).coerceIn(0, minOf(30, mostExtraDim))
-                    }
-                    if (settings.autoModeEnabled && settings.systemBrightnessSyncEnabled) {
-                        finalSystemBrightnessPercent = maxOf(finalSystemBrightnessPercent, 45)
-                    }
-                }
-
-                DisplayPanelProfile.IPS_ADS -> {
-                    blackFloorLiftScale = 0f
-                    warmthTintFloorScale = 0.85f
-                    cornerGlowMaskActive = vignetteWanted
-                    if (vignetteWanted) finalVignette += 8
-                    if (settings.systemBrightnessSyncEnabled) {
-                        finalSystemBrightnessPercent = (finalSystemBrightnessPercent - 5)
-                            .coerceAtLeast(AppSettings.MIN_SYSTEM_BRIGHTNESS_PERCENT)
-                    }
-                }
-
-                DisplayPanelProfile.TN_LCD -> {
-                    blackFloorLiftScale = 0.85f
-                    warmthTintFloorScale = 1.0f
-                    if (resolvedWarmth > 0 && auto == null) {
-                        finalWarmth += 10
-                    }
-                    verticalViewingCompPercent = settings.tnBedVerticalCompPercent
-                        .coerceIn(0, AppSettings.MAX_TN_VERTICAL_COMP_PERCENT)
-                }
-
-                DisplayPanelProfile.PROJECTOR -> {
-                    blackFloorLiftScale = 0f
-                    warmthTintFloorScale = 0.58f
-                    if (antiFlashWanted) finalAntiFlash += 10
-                    if (vignetteWanted) finalVignette += 6
-                }
-
-                DisplayPanelProfile.BALANCED_LCD -> Unit
-            }
-        }
-
-        val extraDimBoost = ((finalHdrBoost + luxBoost).coerceIn(0, 35) * strength).roundToInt()
-        // The timer's extra dimming is included here, so the wake-up really ends at nothing.
-        val wakingDim = fade?.waking(resolvedDim) ?: resolvedDim
-        val wakingWarmth = fade?.waking(finalWarmth) ?: finalWarmth
+        // The timer's extra dimming comes before the wake-up, so the wake-up really ends at nothing.
+        val dim = timerDim(fade?.fadedIn(fade.fadeFromDimPercent, targetDim) ?: targetDim, driftProgress)
+        val warmth = fade?.fadedIn(fade.fadeFromWarmthPercent, targetWarmth) ?: targetWarmth
 
         val dspEnabled = isFilterActive && settings.nightSoundEnabled
 
@@ -267,29 +128,20 @@ object AutoSleepResolver {
             else -> settings.nightVolumePercent
         }
 
-        val configuredEndAction = DriftEndAction.fromId(settings.driftEndActionId)
-        val effectiveEndAction = if (
-            configuredEndAction == DriftEndAction.KEEP_PLAYING_WHISPER &&
-            settings.pauseMediaOnDriftEnd
-        ) {
-            DriftEndAction.PAUSE_MEDIA
-        } else {
-            configuredEndAction
-        }
-
+        val endAction = DriftEndAction.fromId(settings.driftEndActionId)
         val driftFinishedNow = isFilterActive &&
             driftProgress != null &&
             driftProgress >= 1.0f &&
             !settings.driftCompletedHandled
 
         val shouldPause = driftFinishedNow && (
-            effectiveEndAction == DriftEndAction.PAUSE_MEDIA ||
-                effectiveEndAction == DriftEndAction.CURTAIN_AND_PAUSE
+            endAction == DriftEndAction.PAUSE_MEDIA ||
+                endAction == DriftEndAction.CURTAIN_AND_PAUSE
             )
 
         val shouldCurtain = driftFinishedNow && (
-            effectiveEndAction == DriftEndAction.ENGAGE_SLEEP_CURTAIN ||
-                effectiveEndAction == DriftEndAction.CURTAIN_AND_PAUSE
+            endAction == DriftEndAction.ENGAGE_SLEEP_CURTAIN ||
+                endAction == DriftEndAction.CURTAIN_AND_PAUSE
             )
 
         val configuredNoiseMode = SleepNoiseMode.fromId(settings.sleepNoiseModeId)
@@ -304,18 +156,14 @@ object AutoSleepResolver {
 
         return ResolvedNightState(
             isFilterActive = isFilterActive,
-            dimPercent = wakingDim.coerceIn(0, AppSettings.MAX_DIM_PERCENT),
-            warmthPercent = wakingWarmth.coerceIn(0, AppSettings.MAX_WARMTH_PERCENT),
-            spectrumMode = resolvedSpectrum,
-            antiFlashPercent = (finalAntiFlash.coerceIn(0, AppSettings.MAX_ANTI_FLASH_PERCENT) * strength).roundToInt(),
-            edgeVignettePercent = (finalVignette.coerceIn(0, AppSettings.MAX_EDGE_VIGNETTE_PERCENT) * strength).roundToInt(),
-            extraDimBoostPercent = extraDimBoost,
+            dimPercent = (fade?.waking(dim) ?: dim).coerceIn(0, AppSettings.MAX_DIM_PERCENT),
+            warmthPercent = (fade?.waking(warmth) ?: warmth).coerceIn(0, AppSettings.MAX_WARMTH_PERCENT),
             systemBrightnessSyncEnabled = isFilterActive && settings.systemBrightnessSyncEnabled,
-            systemBrightnessPercent = finalSystemBrightnessPercent.coerceIn(
+            systemBrightnessPercent = settings.systemBrightnessPercent.coerceIn(
                 AppSettings.MIN_SYSTEM_BRIGHTNESS_PERCENT,
                 AppSettings.MAX_SYSTEM_BRIGHTNESS_PERCENT,
             ),
-            systemBrightnessStrength = strength,
+            systemBrightnessStrength = fade?.strength ?: 1f,
             driftProgress = driftProgress,
             driftRemainingMinutes = driftRemaining,
             targetVolumeCapPercent = targetVolumeCapPercent,
@@ -329,43 +177,6 @@ object AutoSleepResolver {
                 ) * (fade?.wakeLevel ?: 1f)
                 ).roundToInt(),
             audioConfig = audioConfig,
-            effectivePanelProfile = effectivePanelProfile,
-            panelOptimizationActive = panelTuningOn,
-            blackFloorLiftScale = blackFloorLiftScale,
-            warmthTintFloorScale = warmthTintFloorScale,
-            cornerGlowMaskActive = cornerGlowMaskActive,
-            verticalViewingCompPercent = (verticalViewingCompPercent * strength).roundToInt(),
-            fastOledBurnInOrbit = fastOledBurnInOrbit,
-        )
-    }
-
-    /** What is on screen once fades and timers are left out: the levels to start from when fine-tuning by hand. */
-    fun steadyLevels(settings: AppSettings): ManualLevels {
-        val (dim, warmth) = if (settings.isAutomatic) {
-            ScheduleCalculator.nightTargets(settings)
-        } else {
-            settings.manualLevels
-        }
-        val state = resolveEffectiveState(
-            settings = settings.copy(
-                filterEnabled = true,
-                scheduleEnabled = false,
-                darkRoomEnabled = false,
-                driftStartEpochMillis = 0L,
-                dimPercent = dim,
-                warmthPercent = warmth,
-                panelNightOptimizationEnabled = false, // still added on top of manual levels
-            ),
-            scheduleEvaluation = ScheduleEvaluation(SchedulePhase.LATE_NIGHT, true, dim, warmth),
-            capabilities = CapabilityFlags(),
-            nowEpochMillis = 0L,
-        )
-        return ManualLevels(
-            dimPercent = state.dimPercent,
-            warmthPercent = state.warmthPercent,
-            spectrum = state.spectrumMode,
-            antiFlashPercent = state.antiFlashPercent,
-            edgeVignettePercent = state.edgeVignettePercent,
         )
     }
 

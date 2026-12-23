@@ -3,17 +3,12 @@ package com.lumanight.tv.model
 import com.lumanight.tv.scheduler.LatitudeZone
 import java.time.DayOfWeek
 
-/**
- * Persistent user settings for LumaNight TV across Auto Sleep, Drift Timer,
- * Solar Schedule, Advanced Display, and Advanced Sound controls.
- */
+/** Everything that is saved between nights. */
 data class AppSettings(
     val filterEnabled: Boolean = false,
-    val selectedPresetId: String = NightPreset.LATE_NIGHT.id,
-    val dimPercent: Int = NightPreset.LATE_NIGHT.dimPercent,
-    val warmthPercent: Int = NightPreset.LATE_NIGHT.warmthPercent,
-    val customDimPercent: Int = 40,
-    val customWarmthPercent: Int = 50,
+    /** The person's own level. A TV that follows [autoLevelId] doesn't use it. */
+    val dimPercent: Int = AutoLevel.GENTLE.dimPercent,
+    val warmthPercent: Int = AutoLevel.GENTLE.warmthPercent,
     val scheduleEnabled: Boolean = false,
 
     // A manual on/off while the schedule is armed. It holds until this time, then the schedule carries on.
@@ -37,9 +32,7 @@ data class AppSettings(
     /** Fades the filter out over this long before the end time. 0 = switch off at the end time. */
     val wakeFadeMinutes: Int = 0,
 
-    val selectedNightPresetId: String = NightPreset.LATE_NIGHT.id,
     val fadeDurationMinutes: Int = DEFAULT_FADE_DURATION_MINUTES,
-    val autoNightVolumeEnabled: Boolean = false,
     val nightVolumePercent: Int = DEFAULT_NIGHT_VOLUME_PERCENT,
     val dialogueBoostEnabled: Boolean = true,
     val hasAcceptedOverlayDisclosure: Boolean = false,
@@ -48,8 +41,6 @@ data class AppSettings(
     /** TV: the picture follows [autoLevelId]. False once a person sets their own levels. */
     val autoModeEnabled: Boolean = true,
     val autoLevelId: String = AutoLevel.GENTLE.id,
-    val autoBlueLightEnabled: Boolean = true,
-    val autoSmartSensorsAndHdrEnabled: Boolean = true,
     val autoNightSoundEnabled: Boolean = true,
     val autoVolumeDriftEnabled: Boolean = true,
     val autoAmbientBedEnabled: Boolean = true,
@@ -57,25 +48,17 @@ data class AppSettings(
     // Sleep Drift Timer
     val driftDurationMinutes: Int = DEFAULT_DRIFT_DURATION_MINUTES,
     val driftStartEpochMillis: Long = 0L,
-    val pauseMediaOnDriftEnd: Boolean = false,
     val driftEndActionId: String = DriftEndAction.KEEP_PLAYING_WHISPER.id,
     val darkClockOnCurtain: Boolean = true,
     val driftCompletedHandled: Boolean = false,
+    /** The filter was off before the timer, so it goes off again with it. */
+    val timerTurnedFilterOn: Boolean = false,
 
     // Solar Schedule (offline sunset / sunrise)
     val useSolarSchedule: Boolean = false,
     val latitudeZoneId: String = LatitudeZone.AUTO_TIMEZONE.id,
     val solarSunsetOffsetMinutes: Int = 0,
 
-    // Advanced Display knobs
-    val displayPanelSelectionId: String = DisplayPanelSelection.AUTO.id,
-    val panelNightOptimizationEnabled: Boolean = true,
-    val tnBedVerticalCompPercent: Int = DEFAULT_TN_VERTICAL_COMP_PERCENT,
-    val colorSpectrumModeId: String = ColorSpectrumMode.WARM_AMBER.id,
-    val antiFlashSoftenerPercent: Int = DEFAULT_ANTI_FLASH_PERCENT,
-    val edgeVignettePercent: Int = DEFAULT_EDGE_VIGNETTE_PERCENT,
-    val hdrExtraDimPercent: Int = DEFAULT_HDR_EXTRA_DIM_PERCENT,
-    val ambientLightAutoBoostEnabled: Boolean = true,
     val systemBrightnessSyncEnabled: Boolean = false,
     val systemBrightnessPercent: Int = DEFAULT_SYSTEM_BRIGHTNESS_PERCENT,
 
@@ -116,20 +99,17 @@ data class AppSettings(
 
     val autoLevel: AutoLevel get() = AutoLevel.fromId(autoLevelId)
 
-    /** Dim and warmth of a full night, whoever chose them. */
-    val nightLevels: Pair<Int, Int>
-        get() {
-            val preset = NightPreset.fromId(selectedNightPresetId)
-            return when {
-                autoModeEnabled -> autoLevel.dimPercent to autoLevel.warmthPercent
-                preset == NightPreset.CUSTOM -> customDimPercent to customWarmthPercent
-                else -> preset.dimPercent to preset.warmthPercent
-            }
-        }
+    /** Dim and warmth at full strength, whoever chose them. */
+    val levels: Pair<Int, Int>
+        get() = if (autoModeEnabled) autoLevel.dimPercent to autoLevel.warmthPercent else dimPercent to warmthPercent
 
-    /** Dim and warmth while the filter is simply switched on, without a schedule. */
-    val manualLevels: Pair<Int, Int>
-        get() = if (autoModeEnabled) nightLevels else dimPercent to warmthPercent
+    /** The ready-made strength in use, or null with an own level. */
+    val chosenLevel: AutoLevel?
+        get() = if (isHandheld) {
+            AutoLevel.entries.firstOrNull { it.dimPercent == dimPercent && it.warmthPercent == warmthPercent }
+        } else {
+            autoLevel.takeIf { autoModeEnabled }
+        }
 
     val scheduleRepeat: ScheduleRepeat get() = ScheduleRepeat.fromId(scheduleRepeatId)
 
@@ -150,12 +130,8 @@ data class AppSettings(
     companion object {
         const val MAX_DIM_PERCENT = 80
         /** How much darker the sleep timer makes the picture by the time it ends. */
-        const val TIMER_EXTRA_DIM_PERCENT = 25
+        const val TIMER_EXTRA_DIM_PERCENT = 20
         const val MAX_WARMTH_PERCENT = 100
-        const val MAX_ANTI_FLASH_PERCENT = 40
-        const val MAX_EDGE_VIGNETTE_PERCENT = 50
-        const val MAX_HDR_EXTRA_DIM_PERCENT = 25
-        const val MAX_TN_VERTICAL_COMP_PERCENT = 30
         const val MIN_SOLAR_OFFSET_MINUTES = -60
         const val MAX_SOLAR_OFFSET_MINUTES = 60
         const val MIN_SYSTEM_BRIGHTNESS_PERCENT = 5
@@ -188,36 +164,20 @@ data class AppSettings(
         const val DEFAULT_FADE_DURATION_MINUTES = 15
         const val DEFAULT_NIGHT_VOLUME_PERCENT = 30
         const val DEFAULT_DRIFT_DURATION_MINUTES = 60
-        const val DEFAULT_ANTI_FLASH_PERCENT = 15
-        const val DEFAULT_EDGE_VIGNETTE_PERCENT = 15
-        const val DEFAULT_HDR_EXTRA_DIM_PERCENT = 12
-        const val DEFAULT_TN_VERTICAL_COMP_PERCENT = 16
         const val DEFAULT_SYSTEM_BRIGHTNESS_PERCENT = 20
         const val DEFAULT_SLEEP_WHISPER_VOLUME_PERCENT = 9
         const val DEFAULT_SLEEP_NOISE_LEVEL_PERCENT = 15
 
         /** Phones start with everything off. Dim and warmth are only the levels the main switch will use. */
         fun handheldDefaults(): AppSettings = AppSettings(
-            selectedPresetId = NightPreset.CUSTOM.id,
-            dimPercent = 30,
-            warmthPercent = 40,
-            customDimPercent = 30,
-            customWarmthPercent = 40,
             eveningStageEnabled = false,
-            selectedNightPresetId = NightPreset.CUSTOM.id,
             nightVolumePercent = MAX_NIGHT_VOLUME_PERCENT,
             dialogueBoostEnabled = false,
             autoModeEnabled = false,
-            autoSmartSensorsAndHdrEnabled = false,
             autoNightSoundEnabled = false,
             autoVolumeDriftEnabled = false,
             autoAmbientBedEnabled = false,
             darkClockOnCurtain = false,
-            panelNightOptimizationEnabled = false,
-            antiFlashSoftenerPercent = 0,
-            edgeVignettePercent = 0,
-            hdrExtraDimPercent = 0,
-            ambientLightAutoBoostEnabled = false,
             sleepNoiseModeId = SleepNoiseMode.OFF.id,
             isHandheld = true,
         )

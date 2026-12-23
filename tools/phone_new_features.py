@@ -15,8 +15,9 @@ tap('30 min'); wait_overlays(1, 'timer turns filter on'); wait_text('+15 min', '
 shot('31-timer'); tap('+15 min')
 assert any(find(f'{m} min left') for m in (45, 44, 43)), 'timer not extended'; print('PASS +15 min extends timer')
 note_has('+15 min', 'notification offers +15 min'); note_has('Black screen', 'notification offers black screen')
-tap('Stop timer'); wait_overlays(1, 'filter stays after stopping timer')
-top(); tap('Night filter is on'); wait_overlays(0, 'off')
+tap('Stop timer'); wait_overlays(0, 'stopping the timer puts back the filter it turned on')
+top(); tap('Night filter'); wait_overlays(1, 'filter on'); tap('30 min'); time.sleep(1); tap('Stop timer'); wait_overlays(1, 'a filter that was already on stays')
+top(); tap('Night filter'); wait_overlays(0, 'off')
 # Shortcuts, from the launcher
 sh('input keyevent HOME'); time.sleep(1)
 shortcut('QUICK_TOGGLE'); wait_overlays(1, 'shortcut turns filter on')

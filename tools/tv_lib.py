@@ -6,7 +6,7 @@ from phone_lib import *
 def key(name, times=1):
     for _ in range(times): sh(f'input keyevent DPAD_{name}'); time.sleep(.3)
 
-def screen(): return sh('uiautomator dump /sdcard/ui.xml >/dev/null; cat /sdcard/ui.xml')
+def screen(): return sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null; cat /sdcard/ui.xml')
 
 def focused():
     """Text inside the focused control."""
@@ -31,7 +31,7 @@ def page(name, order=('Tonight', 'Schedule', 'Picture', 'Sound', 'Phone Remote',
     """Opens a page from the menu and goes to its first control."""
     for _ in range(4):
         key('LEFT')
-        if focused() in (*order, 'More Settings', 'Simple View'): break
+        if focused() in (*order, 'More Settings', 'Fewer Settings'): break
     here = focused()
     up = here not in order or (name in order and order.index(name) < order.index(here))
     press(name, 'UP' if up else 'DOWN'); key('RIGHT'); time.sleep(.3)

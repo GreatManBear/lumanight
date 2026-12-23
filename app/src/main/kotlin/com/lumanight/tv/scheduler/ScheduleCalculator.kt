@@ -180,7 +180,7 @@ object ScheduleCalculator {
 
     /** Dim and warmth of a scheduled night. */
     fun nightTargets(settings: AppSettings): Pair<Int, Int> {
-        val (dim, warmth) = settings.nightLevels
+        val (dim, warmth) = settings.levels
         return dim.coerceIn(0, AppSettings.MAX_DIM_PERCENT) to warmth.coerceIn(0, AppSettings.MAX_WARMTH_PERCENT)
     }
 
@@ -250,8 +250,8 @@ object ScheduleCalculator {
             return ScheduleEvaluation(
                 phase = if (settings.filterEnabled) SchedulePhase.LATE_NIGHT else SchedulePhase.DAY,
                 effectiveEnabled = settings.filterEnabled,
-                fullDimPercent = settings.manualLevels.first.coerceIn(0, AppSettings.MAX_DIM_PERCENT),
-                fullWarmthPercent = settings.manualLevels.second.coerceIn(0, AppSettings.MAX_WARMTH_PERCENT),
+                fullDimPercent = nightDim,
+                fullWarmthPercent = nightWarmth,
             )
         }
 
@@ -295,6 +295,15 @@ object ScheduleCalculator {
             wakeLevel = wakeLevel,
             nextTransition = tonight.end,
         )
+    }
+
+    /** The first morning after a sleep timer ran out. From then on its extra dimming is no longer wanted. */
+    fun morningAfterTimer(settings: AppSettings, zone: ZoneId): ZonedDateTime {
+        val ended = Instant.ofEpochMilli(settings.driftStartEpochMillis + settings.driftDurationMinutes * MILLIS_PER_MINUTE)
+            .atZone(zone)
+        val morning = resolveBoundaries(settings, ended.dayOfYear, zone.id).dayStartMinutes.toLong()
+        val today = ended.toLocalDate().atStartOfDay().plusMinutes(morning).atZone(zone)
+        return if (today.isAfter(ended)) today else today.plusDays(1)
     }
 
     /** When to look again. Null when no night is planned at all. */

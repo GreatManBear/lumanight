@@ -1,7 +1,6 @@
 package com.lumanight.tv.scheduler
 
 import com.lumanight.tv.model.AppSettings
-import com.lumanight.tv.model.NightPreset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,7 +22,8 @@ class ScheduleCalculatorTest {
         nightStartMinutes = 22 * 60 + 30,    // 10:30 PM
         dayStartMinutes = 7 * 60,            // 7:00 AM
         autoModeEnabled = false,
-        selectedNightPresetId = NightPreset.LATE_NIGHT.id,
+        dimPercent = 50,
+        warmthPercent = 60,
         fadeDurationMinutes = fadeMinutes,
     )
 
@@ -46,8 +46,8 @@ class ScheduleCalculatorTest {
         val eval = ScheduleCalculator.evaluateSchedule(at(21, 0), scheduledSettings())
         assertEquals(SchedulePhase.EVENING, eval.phase)
         assertTrue(eval.effectiveEnabled)
-        assertEquals(NightPreset.LATE_NIGHT.dimPercent / 2, eval.dimPercent)
-        assertEquals(NightPreset.LATE_NIGHT.warmthPercent / 2, eval.warmthPercent)
+        assertEquals(50 / 2, eval.dimPercent)
+        assertEquals(60 / 2, eval.warmthPercent)
     }
 
     @Test
@@ -59,8 +59,8 @@ class ScheduleCalculatorTest {
         assertEquals(SchedulePhase.LATE_NIGHT, beforeMidnight.phase)
         assertEquals(SchedulePhase.LATE_NIGHT, afterMidnight.phase)
         assertTrue(afterMidnight.effectiveEnabled)
-        assertEquals(NightPreset.LATE_NIGHT.dimPercent, afterMidnight.dimPercent)
-        assertEquals(NightPreset.LATE_NIGHT.warmthPercent, afterMidnight.warmthPercent)
+        assertEquals(50, afterMidnight.dimPercent)
+        assertEquals(60, afterMidnight.warmthPercent)
     }
 
     @Test

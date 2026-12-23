@@ -1,119 +1,22 @@
 package com.lumanight.tv.model
 
 /**
- * Curated screen dimming, warmth, and night audio presets tailored for Android TV viewing.
- */
-enum class NightPreset(
-    val id: String,
-    val title: String,
-    val subtitle: String,
-    val dimPercent: Int,
-    val warmthPercent: Int,
-    val dialogueBoost: Boolean,
-    val nightVolumePercent: Int?,
-) {
-    DAYTIME_CLEAR(
-        id = "daytime_clear",
-        title = "Daytime Clear",
-        subtitle = "No overlay • Full brightness",
-        dimPercent = 0,
-        warmthPercent = 0,
-        dialogueBoost = false,
-        nightVolumePercent = null,
-    ),
-    CINEMA_WARM(
-        id = "cinema_warm",
-        title = "Cinema Warm",
-        subtitle = "15% dim • 25% warm tint",
-        dimPercent = 15,
-        warmthPercent = 25,
-        dialogueBoost = false,
-        nightVolumePercent = null,
-    ),
-    EVENING_COMFORT(
-        id = "evening_comfort",
-        title = "Evening Comfort",
-        subtitle = "35% dim • 45% amber • Clear voices",
-        dimPercent = 35,
-        warmthPercent = 45,
-        dialogueBoost = true,
-        nightVolumePercent = 22,
-    ),
-    LATE_NIGHT(
-        id = "late_night",
-        title = "Late Night Bedroom",
-        subtitle = "50% dim • 60% amber • Quiet audio",
-        dimPercent = 50,
-        warmthPercent = 60,
-        dialogueBoost = true,
-        nightVolumePercent = 14,
-    ),
-    DEEP_SLEEP(
-        id = "deep_sleep",
-        title = "Deep Sleep",
-        subtitle = "60% dim • 75% amber • Anti-flash",
-        dimPercent = 60,
-        warmthPercent = 75,
-        dialogueBoost = true,
-        nightVolumePercent = 10,
-    ),
-    CUSTOM(
-        id = "custom",
-        title = "Custom",
-        subtitle = "Your saved dim & warmth levels",
-        dimPercent = 40,
-        warmthPercent = 50,
-        dialogueBoost = false,
-        nightVolumePercent = null,
-    );
-
-    companion object {
-        fun fromId(id: String): NightPreset = entries.firstOrNull { it.id == id } ?: CUSTOM
-
-        val nightScheduleOptions: List<NightPreset> = listOf(
-            CINEMA_WARM,
-            EVENING_COMFORT,
-            LATE_NIGHT,
-            DEEP_SLEEP,
-            CUSTOM,
-        )
-    }
-}
-
-/**
- * How strong the automatic night is. Modelled on a phone's night light: mostly a warmer picture, with little dimming.
- * Always amber, never red, and no haze: an overlay can only tint by adding light, which shows most in dark scenes.
+ * How strong a night is. Modelled on a phone's night light: a warmer picture, little dimming, black stays nearly black.
  */
 enum class AutoLevel(
     val id: String,
     val title: String,
-    val subtitle: String,
+    val strength: String,
     val dimPercent: Int,
     val warmthPercent: Int,
     val nightVolumePercent: Int,
 ) {
-    GENTLE("auto_1", "Auto 1", "Gentle. A little warmer, barely darker.", 12, 24, 30),
-    MEDIUM("auto_2", "Auto 2", "Medium. Warm and easy in a dim room.", 25, 34, 22),
-    STRONG("auto_3", "Auto 3", "Strong. For a dark room late at night.", 40, 44, 15);
+    GENTLE("auto_1", "Auto 1", "Gentle", 10, 25, 30),
+    MEDIUM("auto_2", "Auto 2", "Medium", 20, 35, 22),
+    STRONG("auto_3", "Auto 3", "Strong", 32, 45, 15);
 
     companion object {
         fun fromId(id: String): AutoLevel = entries.firstOrNull { it.id == id } ?: GENTLE
-    }
-}
-
-enum class ColorSpectrumMode(
-    val id: String,
-    val title: String,
-    val note: String,
-) {
-    WARM_AMBER("warm_amber", "Amber", "like a phone's night light"),
-    CANDLELIGHT("candlelight", "Candlelight", "warmer"),
-    DEEP_SLEEP_RED("deep_sleep_red", "Red", "strong"),
-    NEUTRAL_DIM("neutral_dim", "No color", "only darker");
-
-    companion object {
-        fun fromId(id: String): ColorSpectrumMode =
-            entries.firstOrNull { it.id == id } ?: WARM_AMBER
     }
 }
 

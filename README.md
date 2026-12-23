@@ -19,7 +19,8 @@ If the test page says the app isn't available, try again later: access can take 
 
 ## What it does
 
-- **Auto Night Light:** dims and warms the picture in the evening, in three strengths. Changes made by day are only previewed.
+- **Auto Night Light on TV:** dims and warms the picture a little every night, in three strengths. Changes made by day are only previewed.
+- **Night filter on phones and tablets:** Gentle, Medium or Strong, by hand, at set hours, from sunset to sunrise or when the room gets dark.
 - **Schedule:** the same hours every night, different hours per night, or sunset to sunrise without using your location.
 - **Sleep timer:** slowly gets darker and quieter, then shows a black screen and can pause what's playing.
 - **Black screen:** hides the picture while the sound keeps playing.

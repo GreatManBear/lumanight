@@ -5,7 +5,7 @@ import java.time.DayOfWeek
 /** How the nightly hours repeat over the week. */
 enum class ScheduleRepeat(val id: String, val label: String) {
     EVERY_NIGHT("every", "Every night"),
-    WEEKDAYS_AND_WEEKEND("week", "Weekdays + weekend"),
+    WEEKDAYS_AND_WEEKEND("week", "Week + weekend"),
     PICK_NIGHTS("pick", "Pick nights"),
     ;
 
@@ -44,12 +44,11 @@ object NightPicks {
 /** Going to bed on Friday and Saturday means sleeping in the next morning. */
 val DayOfWeek.isWeekendNight: Boolean get() = this == DayOfWeek.FRIDAY || this == DayOfWeek.SATURDAY
 
-/** A dim, warmth and color the person saved under their own name. */
+/** A dim and warmth the person saved under their own name. */
 data class SavedLook(
     val name: String,
     val dimPercent: Int,
     val warmthPercent: Int,
-    val spectrumId: String,
 )
 
 object SavedLooks {
@@ -59,9 +58,13 @@ object SavedLooks {
     fun cleanName(name: String): String =
         name.replace(Regex("\\s+"), " ").trim().take(MAX_NAME_LENGTH).trim()
 
+    // Up to 1.4.0 a look also had a color, stored in the third place.
+    private const val WARM = "warm_amber"
+    private const val NO_COLOR = "neutral_dim"
+
     /** One look per line, name last, so a name may contain anything except a line break. */
     fun encode(looks: List<SavedLook>): String =
-        looks.joinToString("\n") { "${it.dimPercent}|${it.warmthPercent}|${it.spectrumId}|${it.name}" }
+        looks.joinToString("\n") { "${it.dimPercent}|${it.warmthPercent}|$WARM|${it.name}" }
 
     fun decode(text: String?): List<SavedLook> = text.orEmpty().lines().mapNotNull { line ->
         val parts = line.split("|", limit = 4)
@@ -71,8 +74,7 @@ object SavedLooks {
         SavedLook(
             name = parts[3],
             dimPercent = dim.coerceIn(0, AppSettings.MAX_DIM_PERCENT),
-            warmthPercent = warmth.coerceIn(0, AppSettings.MAX_WARMTH_PERCENT),
-            spectrumId = ColorSpectrumMode.fromId(parts[2]).id,
+            warmthPercent = if (parts[2] == NO_COLOR) 0 else warmth.coerceIn(0, AppSettings.MAX_WARMTH_PERCENT),
         )
     }.take(MAX_COUNT)
 
@@ -80,12 +82,3 @@ object SavedLooks {
     fun nextName(looks: List<SavedLook>): String =
         generateSequence(1) { it + 1 }.map { "My look $it" }.first { name -> looks.none { it.name == name } }
 }
-
-/** The picture settings a person can set by hand. */
-data class ManualLevels(
-    val dimPercent: Int,
-    val warmthPercent: Int,
-    val spectrum: ColorSpectrumMode,
-    val antiFlashPercent: Int,
-    val edgeVignettePercent: Int,
-)

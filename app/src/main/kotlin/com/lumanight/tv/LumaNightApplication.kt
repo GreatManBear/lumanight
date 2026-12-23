@@ -8,18 +8,14 @@ import com.lumanight.tv.audio.SleepSoundGenerator
 import com.lumanight.tv.capabilities.TvCapabilityDetector
 import com.lumanight.tv.capabilities.isTvDevice
 import com.lumanight.tv.data.SettingsRepository
-import com.lumanight.tv.engine.AutoSleepResolver
-import com.lumanight.tv.engine.CapabilityFlags
 import com.lumanight.tv.model.AppSettings
 import com.lumanight.tv.model.AutoLevel
-import com.lumanight.tv.model.NightPreset
 import com.lumanight.tv.model.SleepNoiseMode
 import com.lumanight.tv.overlay.ScreenFilterOverlayManager
 import com.lumanight.tv.remote.PhoneRemote
 import com.lumanight.tv.scheduler.NightScheduleManager
 import com.lumanight.tv.scheduler.ScheduleCalculator
 import com.lumanight.tv.scheduler.ScheduleEvaluation
-import com.lumanight.tv.scheduler.SchedulePhase
 import com.lumanight.tv.service.NightFilterService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -76,7 +72,7 @@ class LumaNightApplication : Application() {
                     settings = settings,
                     roomIsDark = capabilityDetector.isRoomDarkFlow.value,
                 ),
-                endTimer = !turnOn,
+                stopTimer = !turnOn,
             )
         } else {
             settingsRepository.setFilterEnabled(turnOn)
@@ -96,24 +92,8 @@ class LumaNightApplication : Application() {
      * because a change is visible already.
      */
     fun previewPicture() = startPreview(Preview.PICTURE) { settings ->
-        val (dim, warmth) = settings.nightLevels
-        overlayManager.applyResolved(
-            AutoSleepResolver.resolveEffectiveState(
-                settings = settings.copy(
-                    filterEnabled = true,
-                    scheduleEnabled = false,
-                    darkRoomEnabled = false,
-                    driftStartEpochMillis = 0L,
-                    dimPercent = dim,
-                    warmthPercent = warmth,
-                ),
-                scheduleEvaluation = ScheduleEvaluation(SchedulePhase.LATE_NIGHT, true, dim, warmth),
-                capabilities = CapabilityFlags(
-                    detectedPanelProfile = capabilityDetector.capabilitiesFlow.value.panelDetection.detectedProfile,
-                ),
-                nowEpochMillis = System.currentTimeMillis(),
-            ),
-        )
+        val (dim, warmth) = settings.levels
+        overlayManager.showFilter(dim, warmth)
     }
 
     /** Plays the chosen sleep sound for a moment, so the sounds can be compared during the day. */
@@ -143,7 +123,7 @@ class LumaNightApplication : Application() {
         previewState.value = null
         if (evaluateNow(settingsRepository.settingsFlow.first()).effectiveEnabled) return
         when (kind) {
-            Preview.PICTURE -> overlayManager.applyOverlay(enabled = false, dimPercent = 0, warmthPercent = 0)
+            Preview.PICTURE -> overlayManager.hideFilter()
             Preview.SOUND -> sleepSoundGenerator.update(SleepNoiseMode.OFF, 0)
         }
     }
@@ -157,17 +137,9 @@ class LumaNightApplication : Application() {
 
     /** TV: sets the night's own dim or warmth and shows it for a moment. Doesn't switch the filter on. */
     suspend fun chooseNightLevels(dimPercent: Int? = null, warmthPercent: Int? = null) {
-        leaveAutoLevel()
-        dimPercent?.let { settingsRepository.setDimPercent(it, turnOn = false) }
-        warmthPercent?.let { settingsRepository.setWarmthPercent(it, turnOn = false) }
+        settingsRepository.setLevels(dimPercent, warmthPercent)
         settingsChanged()
         previewPicture()
-    }
-
-    /** Fine-tuning by hand ends the automatic level, which would otherwise keep overruling the new value. */
-    suspend fun leaveAutoLevel() {
-        val settings = settingsRepository.settingsFlow.first()
-        if (settings.autoModeEnabled) settingsRepository.leaveAutoMode(AutoSleepResolver.steadyLevels(settings))
     }
 
     suspend fun chooseSleepSound(mode: SleepNoiseMode) {
@@ -188,26 +160,29 @@ class LumaNightApplication : Application() {
 
     suspend fun settingsChanged() = scheduleManager.syncRuntimeState(settingsRepository.settingsFlow.first())
 
-    /** Picks a preset (TV settings, remote shortcut) and shows it right away, also while a schedule is waiting. */
-    suspend fun applyPresetByHand(preset: NightPreset) {
-        settingsRepository.applyPreset(preset)
-        val turnOn = preset != NightPreset.DAYTIME_CLEAR
+    /** Starts the sleep timer, turning the filter on first if it is off. */
+    suspend fun startSleepTimer(minutes: Int) {
+        if (minutes <= 0) return cancelSleepTimer()
+        val wasOn = evaluateNow(settingsRepository.settingsFlow.first()).effectiveEnabled
+        settingsRepository.startSleepDrift(minutes, System.currentTimeMillis(), turnedFilterOn = !wasOn)
         val settings = settingsRepository.settingsFlow.first()
-        if (settings.isAutomatic && evaluateNow(settings).effectiveEnabled != turnOn) {
-            setFilterByHand(turnOn)
+        if (!evaluateNow(settings).effectiveEnabled) {
+            setFilterByHand(true)
         } else {
             scheduleManager.syncRuntimeState(settings)
         }
     }
 
-    /** Starts the sleep timer, turning the filter on first if an automatic mode is still waiting. */
-    suspend fun startSleepTimer(minutes: Int) {
-        settingsRepository.startSleepDrift(minutes, System.currentTimeMillis())
+    /** Stops the sleep timer and puts things back the way they were before it. */
+    suspend fun cancelSleepTimer() {
         val settings = settingsRepository.settingsFlow.first()
-        if (minutes > 0 && !evaluateNow(settings).effectiveEnabled) {
-            setFilterByHand(true)
+        // Not if the schedule has taken over in the meantime: then the night simply goes on.
+        val wouldBeOnAnyway = evaluateNow(settings.copy(filterEnabled = false, overrideUntilEpochMillis = 0L)).effectiveEnabled
+        if (settings.timerTurnedFilterOn && !wouldBeOnAnyway) {
+            setFilterByHand(false)
         } else {
-            scheduleManager.syncRuntimeState(settings)
+            settingsRepository.cancelSleepDrift()
+            settingsChanged()
         }
     }
 

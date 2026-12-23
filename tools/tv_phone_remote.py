@@ -23,7 +23,7 @@ try:
     fresh(); time.sleep(1)
     check(ask('/')[0] == 0, 'nothing answers before it is switched on')
     page('Phone Remote'); key('CENTER'); time.sleep(2); shot('remote-tv')
-    xml = sh('uiautomator dump /sdcard/ui.xml; cat /sdcard/ui.xml')
+    xml = sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml; cat /sdcard/ui.xml')
     code = re.search(r'Code  (\d{3}) (\d{3})', xml); code = code[1] + code[2]
     check(f'http://10.0.2.15:{PORT}' in xml, 'the TV shows its address and code')
     check(ask('/')[0] == 200 and ask('/api/state')[0] == 401, 'the page opens but shows nothing without the code')
@@ -34,7 +34,7 @@ try:
     check(get()['status'] == 'Off' and get()['allowed'], 'state is read')
     check(put('auto', 1)['status'].startswith('Ready. Starts softly at'), 'auto can be switched on, and waits for the night')
     wait_overlays(0, 'nothing on screen by day')
-    check(put('level', 'auto_3')['dim'] == 40, 'strength changes'); wait_overlays(1, 'and is previewed'); time.sleep(8); wait_overlays(0, 'then the picture goes back')
+    check(put('level', 'auto_3')['dim'] == 32, 'strength changes'); wait_overlays(1, 'and is previewed'); time.sleep(8); wait_overlays(0, 'then the picture goes back')
     s = put('dim', 30); check((s['dim'], s['level']) == (30, ''), 'own level')
     check(put('sound', 'ocean')['sound'] == 'ocean', 'sleep sound'); check(put('start', 1320)['start'] == 1320, 'start time')
     put('on', 1); wait_overlays(1, 'turn on now'); put('black', 1); wait_overlays(2, 'black screen on'); put('black', 0); wait_overlays(1, 'black screen off')
@@ -46,7 +46,7 @@ try:
     for i in range(5): ask('/api/state', f'{i:06d}'[::-1] if f'{i:06d}'[::-1] != code else '999999')
     check(ask('/api/state', code)[0] == 429, 'guessing locks it')
     key('CENTER'); time.sleep(1.5); check(ask('/')[0] == 0, 'switched off means gone')
-    key('CENTER'); time.sleep(2); new = re.search(r'Code  (\d{3}) (\d{3})', sh('uiautomator dump /sdcard/ui.xml; cat /sdcard/ui.xml')); new = new[1] + new[2]
+    key('CENTER'); time.sleep(2); new = re.search(r'Code  (\d{3}) (\d{3})', sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml; cat /sdcard/ui.xml')); new = new[1] + new[2]
     check(new != code and ask('/api/state', code)[0] == 401 and ask('/api/state', new)[0] == 200, 'a new code each time')
     no_crash()
 finally:

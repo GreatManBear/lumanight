@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -31,6 +33,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -49,7 +53,6 @@ import androidx.tv.material3.SwitchColors
 import androidx.tv.material3.SwitchDefaults
 import androidx.tv.material3.Text
 import com.lumanight.tv.model.AutoLevel
-import com.lumanight.tv.model.ColorSpectrumMode
 import com.lumanight.tv.overlay.OverlayColorMath
 import com.lumanight.tv.scheduler.formatTimeOfDay
 import com.lumanight.tv.ui.theme.LumaColors
@@ -110,7 +113,6 @@ fun TvActionButton(
     prominent: Boolean = false,
     enabled: Boolean = true,
 ) {
-    val filled = selected || prominent
     val isSign = text.length == 1 // a lone + or − needs to be bigger to be seen from the sofa
     Surface(
         onClick = onClick,
@@ -118,8 +120,16 @@ fun TvActionButton(
         modifier = modifier.semantics { if (selected) this.selected = true },
         shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (filled) LumaColors.WarmAmber else LumaColors.ObsidianSurfaceElevated,
-            contentColor = if (filled) LumaColors.OnLight else LumaColors.SoftCream,
+            containerColor = when {
+                prominent -> LumaColors.WarmAmber
+                selected -> LumaColors.WarmAmberDark
+                else -> LumaColors.ObsidianSurfaceElevated
+            },
+            contentColor = when {
+                prominent -> LumaColors.OnLight
+                selected -> LumaColors.WarmAmber
+                else -> LumaColors.SoftCream
+            },
             focusedContainerColor = LumaColors.SoftCream,
             focusedContentColor = LumaColors.OnLight,
             pressedContainerColor = LumaColors.WarmAmber,
@@ -258,8 +268,8 @@ fun TvStepperBar(
             Text(
                 text = shown,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = LumaColors.WarmAmber,
+                fontWeight = FontWeight.SemiBold,
+                color = LumaColors.SoftCream,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 modifier = Modifier.width(92.dp),
@@ -271,7 +281,7 @@ fun TvStepperBar(
                 modifier = Modifier.semantics { contentDescription = "More $label" },
             )
         }
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(LumaColors.ObsidianSurfaceElevated)) {
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(LumaColors.ObsidianSurfaceElevated)) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clip(CircleShape).background(LumaColors.WarmAmber))
         }
     }
@@ -285,23 +295,26 @@ fun TvTimePickerRow(
     onAdjustMinutes: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // With large text the name goes above, so the time is never cut off.
+    val nameAbove = LocalDensity.current.fontScale > 1.15f || LocalConfiguration.current.screenWidthDp < 900
     TvSectionCard(modifier = modifier) {
+        if (nameAbove) TvCardText(title, subtitle)
         Row(
             modifier = Modifier.leftGoesToMenu(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TvCardText(title, subtitle, modifier = Modifier.weight(1f))
+            if (!nameAbove) TvCardText(title, subtitle, modifier = Modifier.weight(1f))
             TvActionButton(text = "−1 h", onClick = { onAdjustMinutes(-60) })
             TvActionButton(text = "−15 min", onClick = { onAdjustMinutes(-15) })
             Text(
                 text = formatTimeOfDay(LocalContext.current, minutesOfDay),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = LumaColors.WarmAmber,
+                fontWeight = FontWeight.SemiBold,
+                color = LumaColors.SoftCream,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                modifier = Modifier.width(104.dp),
+                modifier = Modifier.widthIn(min = 104.dp),
             )
             TvActionButton(text = "+15 min", onClick = { onAdjustMinutes(15) })
             TvActionButton(text = "+1 h", onClick = { onAdjustMinutes(60) })
@@ -309,60 +322,42 @@ fun TvTimePickerRow(
     }
 }
 
-/** Auto 1, 2 or 3 with a small sample of what the picture will look like. */
+/** Auto 1, 2 or 3 with a small sample of what it does to a bright and a dark picture. */
 @Composable
 fun TvLevelCard(level: AutoLevel, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val tint = Color(
-        OverlayColorMath.computeOverlaySpec(level.dimPercent, level.warmthPercent, ColorSpectrumMode.WARM_AMBER).argb,
-    )
+    val tint = Color(OverlayColorMath.computeOverlaySpec(level.dimPercent, level.warmthPercent).argb)
     val shape = RoundedCornerShape(20.dp)
     Surface(
         onClick = onClick,
         modifier = modifier.semantics { if (selected) this.selected = true },
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = LumaColors.ObsidianSurface,
-            contentColor = LumaColors.SoftCream,
-            focusedContainerColor = LumaColors.ObsidianSurfaceElevated,
-            focusedContentColor = LumaColors.SoftCream,
+            containerColor = if (selected) LumaColors.WarmAmberDark else LumaColors.ObsidianSurface,
+            contentColor = if (selected) LumaColors.WarmAmber else LumaColors.SoftCream,
+            focusedContainerColor = if (selected) LumaColors.WarmAmberDark else LumaColors.ObsidianSurfaceElevated,
+            focusedContentColor = if (selected) LumaColors.WarmAmber else LumaColors.SoftCream,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = if (selected) Border(BorderStroke(2.dp, LumaColors.WarmAmber), shape = shape) else Border.None,
             focusedBorder = Border(BorderStroke(3.dp, LumaColors.SoftCream), shape = shape),
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.horizontalGradient(samplePicture)),
-            ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(level.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(level.strength, style = MaterialTheme.typography.bodyMedium, color = LumaColors.MutedSlate)
+            }
+            Box(Modifier.size(width = 52.dp, height = 34.dp).clip(RoundedCornerShape(8.dp)).background(samplePicture)) {
                 Box(Modifier.fillMaxSize().background(tint))
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    level.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (selected) LumaColors.WarmAmber else LocalContentColor.current,
-                )
-                if (selected) Text("✓", color = LumaColors.WarmAmber, fontWeight = FontWeight.Bold)
-            }
-            Text(
-                level.subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = LumaColors.MutedSlate,
-                minLines = 2,
-                maxLines = 2,
-            )
         }
     }
 }
 
-private val samplePicture = listOf(Color(0xFF3F8EDB), Color(0xFFF4F7FB), Color(0xFF6FB36B))
+private val samplePicture = Brush.horizontalGradient(listOf(Color(0xFF6FA8DC), Color(0xFFF7F9FC)))
 
 @Composable
 fun OverlayDisclosureDialog(
@@ -388,7 +383,7 @@ fun OverlayDisclosureDialog(
                 containerColor = LumaColors.ObsidianSurfaceElevated,
                 contentColor = LumaColors.SoftCream,
             ),
-            border = Border(BorderStroke(2.dp, LumaColors.WarmAmber)),
+            border = Border(BorderStroke(1.dp, LumaColors.CardBorder)),
         ) {
             Column(
                 modifier = Modifier.padding(28.dp),
@@ -397,8 +392,7 @@ fun OverlayDisclosureDialog(
                 Text(
                     text = "Allow Display Over Other Apps",
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = LumaColors.WarmAmberFocus,
+                    fontWeight = FontWeight.SemiBold,
                 )
 
                 Text(
@@ -463,7 +457,7 @@ fun PermissionHelpDialog(
                 containerColor = LumaColors.ObsidianSurfaceElevated,
                 contentColor = LumaColors.SoftCream,
             ),
-            border = Border(BorderStroke(2.dp, LumaColors.CalmTeal)),
+            border = Border(BorderStroke(1.dp, LumaColors.CardBorder)),
         ) {
             Column(
                 modifier = Modifier.padding(28.dp),
@@ -472,8 +466,7 @@ fun PermissionHelpDialog(
                 Text(
                     text = "Finding the Permission",
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = LumaColors.CalmTeal,
+                    fontWeight = FontWeight.SemiBold,
                 )
 
                 Text(

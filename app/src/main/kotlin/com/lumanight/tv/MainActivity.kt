@@ -19,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lumanight.tv.capabilities.isTvDevice
-import com.lumanight.tv.model.ColorSpectrumMode
 import com.lumanight.tv.service.BlackScreenTileService
 import com.lumanight.tv.service.FilterTileService
 import com.lumanight.tv.ui.AutoMode
@@ -101,21 +100,15 @@ class MainActivity : ComponentActivity() {
         onWakeFadeChange = viewModel::setWakeFadeMinutes,
         onDimChange = viewModel::setDimPercent,
         onWarmthChange = viewModel::setWarmthPercent,
-        onColorChange = viewModel::setColorSpectrumMode,
-        onApplyLook = { viewModel.applyLook(it.dimPercent, it.warmthPercent, ColorSpectrumMode.fromId(it.spectrumId)) },
+        onApplyLook = viewModel::applyLook,
         onSaveLook = { viewModel.saveLook("") },
         onRemoveLook = viewModel::removeLook,
-        onSoftenFlashesChange = viewModel::setAntiFlashSoftenerPercent,
-        onDarkEdgesChange = viewModel::setEdgeVignettePercent,
-        onScreenTypeChange = viewModel::setDisplayPanelSelection,
         onSystemBrightnessChange = { viewModel.toggleSystemBrightnessSync(this, it) },
         onSystemBrightnessPercentChange = viewModel::setSystemBrightnessPercent,
         onClockChange = viewModel::setDarkClockOnCurtain,
         onOpenPictureSettings = { viewModel.openNativeDisplaySettings(this) },
         onNightSoundChange = viewModel::setAutoNightSoundEnabled,
         onSoundProfileChange = viewModel::selectSoundProfilePreset,
-        onVoiceClarityChange = viewModel::setDialogueClarityDb,
-        onBassChange = viewModel::setSubBassCutDb,
         onLowerVolumeChange = viewModel::setAutoVolumeDriftEnabled,
         onNightVolumeChange = viewModel::setNightVolumePercent,
         onTimerVolumeChange = viewModel::setSleepWhisperVolumePercent,
@@ -143,6 +136,7 @@ class MainActivity : ComponentActivity() {
             ensureNotificationPermissionIfNeeded()
             viewModel.engageSleepCurtain()
         },
+        onLevelChange = viewModel::selectAutoLevel,
         onApplyLook = viewModel::applyLook,
         onDimChange = viewModel::setDimPercent,
         onWarmthChange = viewModel::setWarmthPercent,
@@ -159,7 +153,6 @@ class MainActivity : ComponentActivity() {
             viewModel.setPhoneAutoMode(mode)
         },
         onStartTimeChange = { viewModel.adjustNightStartMinutes(it - uiState.settings.nightStartMinutes) },
-        onAutoLevelChange = viewModel::setAutomaticLevel,
         onEndTimeChange = { viewModel.adjustDayStartMinutes(it - uiState.settings.dayStartMinutes) },
         onRepeatChange = viewModel::setScheduleRepeat,
         onWeekendHoursChange = viewModel::setWeekendHours,

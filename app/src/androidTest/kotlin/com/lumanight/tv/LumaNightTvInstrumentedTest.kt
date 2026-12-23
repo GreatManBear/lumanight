@@ -97,10 +97,8 @@ class LumaNightTvInstrumentedTest {
         val detector = TvCapabilityDetector(context)
         val caps = detector.refreshCapabilities(forceReprobeDsp = true)
 
-        assertTrue(caps.displayResolutionAndHz.isNotBlank())
         assertTrue(caps.volumeStepsRange.last >= caps.volumeStepsRange.first)
-        assertTrue(caps.brandGuidance.sleepOptimizationTips.isNotEmpty())
-        assertTrue(caps.panelDetection.edidSinkSummary.isNotBlank())
+        assertTrue(caps.overlayMenuPath.isNotBlank())
     }
 
     @Test
@@ -112,13 +110,13 @@ class LumaNightTvInstrumentedTest {
                 phoneRemoteAddress = "http://192.168.1.20:8765",
             ),
         )
-        see("How Strong")
+        see("Gentle")
         see("Sleep Sound")
         press("Schedule")
         see("Which Nights")
         press("Picture")
         see("Warmth")
-        see("Screen Type")
+        see("My Looks")
         press("Sound")
         see("Lower the Volume")
         press("Phone Remote")

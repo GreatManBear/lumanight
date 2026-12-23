@@ -14,19 +14,11 @@ import com.lumanight.tv.capabilities.TvCapabilities
 import com.lumanight.tv.capabilities.isTvDevice
 import com.lumanight.tv.data.SettingsRepository
 import com.lumanight.tv.engine.AutoSleepResolver
-import com.lumanight.tv.engine.CapabilityFlags
-import com.lumanight.tv.engine.ResolvedAudioConfig
 import com.lumanight.tv.engine.ResolvedNightState
 import com.lumanight.tv.model.AppSettings
 import com.lumanight.tv.model.AutoLevel
-import com.lumanight.tv.model.ColorSpectrumMode
-import com.lumanight.tv.model.CompressionStrength
-import com.lumanight.tv.model.DisplayPanelProfile
-import com.lumanight.tv.model.DisplayPanelSelection
 import com.lumanight.tv.model.DriftEndAction
-import com.lumanight.tv.model.DspAttachMode
 import com.lumanight.tv.model.NightPlan
-import com.lumanight.tv.model.NightPreset
 import com.lumanight.tv.model.SavedLook
 import com.lumanight.tv.model.SavedLooks
 import com.lumanight.tv.model.ScheduleRepeat
@@ -66,43 +58,8 @@ data class MainUiState(
         nightStartMinutes = AppSettings.DEFAULT_NIGHT_START_MINUTES,
     ),
     val isCurtainActive: Boolean = false,
-    val resolvedState: ResolvedNightState = ResolvedNightState(
-        isFilterActive = false,
-        dimPercent = NightPreset.LATE_NIGHT.dimPercent,
-        warmthPercent = NightPreset.LATE_NIGHT.warmthPercent,
-        spectrumMode = ColorSpectrumMode.WARM_AMBER,
-        antiFlashPercent = AppSettings.DEFAULT_ANTI_FLASH_PERCENT,
-        edgeVignettePercent = AppSettings.DEFAULT_EDGE_VIGNETTE_PERCENT,
-        extraDimBoostPercent = 0,
-        systemBrightnessSyncEnabled = false,
-        systemBrightnessPercent = AppSettings.DEFAULT_SYSTEM_BRIGHTNESS_PERCENT,
-        driftProgress = null,
-        driftRemainingMinutes = null,
-        targetVolumeCapPercent = null,
-        shouldTriggerMediaPause = false,
-        shouldEngageSleepCurtain = false,
-        noiseBedMode = SleepNoiseMode.OFF,
-        noiseBedLevelPercent = AppSettings.DEFAULT_SLEEP_NOISE_LEVEL_PERCENT,
-        audioConfig = ResolvedAudioConfig(
-            dspEnabled = false,
-            attachMode = DspAttachMode.AUTO,
-            subBassCutDb = -10,
-            lowMidDb = -2,
-            dialogueClarityDb = 4,
-            trebleSoftenDb = -5,
-            compression = CompressionStrength.HEAVY_SLEEP,
-            limiterCeilingDb = -6,
-            makeupGainDb = 4,
-            narrowSoundstage = true,
-        ),
-        effectivePanelProfile = DisplayPanelProfile.BALANCED_LCD,
-        panelOptimizationActive = true,
-        blackFloorLiftScale = 1f,
-        warmthTintFloorScale = 1f,
-        cornerGlowMaskActive = false,
-        verticalViewingCompPercent = 0,
-        fastOledBurnInOrbit = false,
-    ),
+    val resolvedState: ResolvedNightState =
+        AutoSleepResolver.resolveEffectiveState(settings, scheduleEvaluation, now.toInstant().toEpochMilli()),
     val audioDiagnostics: AudioDiagnostics = AudioDiagnostics(
         currentVolume = 0,
         minVolume = 0,
@@ -199,13 +156,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val resolved = AutoSleepResolver.resolveEffectiveState(
             settings = settings,
             scheduleEvaluation = evaluation,
-            capabilities = CapabilityFlags(
-                isHdrCurrentlyActive = capabilities.isHdrCurrentlyActive,
-                ambientLux = capabilities.currentAmbientLux,
-                isVolumeFixed = capabilities.isVolumeFixed,
-                supportsGlobalSession0Dsp = capabilities.supportsGlobalSession0Dsp,
-                detectedPanelProfile = capabilities.panelDetection.detectedProfile,
-            ),
             nowEpochMillis = now.toInstant().toEpochMilli(),
         )
         MainUiState(
@@ -228,6 +178,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = MainUiState(
+            settings = if (isTv) AppSettings() else AppSettings.handheldDefaults(),
             capabilities = capabilityDetector.capabilitiesFlow.value,
             audioDiagnostics = audioController.getAudioDiagnostics(),
         ),
@@ -256,13 +207,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             app.setFilterByHand(targetEnabled)
-            if (current.scheduleEnabled) {
-                statusMessageState.value = if (targetEnabled) {
-                    "On now. Your nightly schedule stays set."
-                } else {
-                    "Off for now. Your nightly schedule stays set."
-                }
-            }
             syncCurrentSettings()
         }
     }
@@ -324,19 +268,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             app.startSleepTimer(durationMinutes)
             syncCurrentSettings()
-            statusMessageState.value = if (durationMinutes > 0) {
-                "Sleep timer started for $durationMinutes minutes."
-            } else {
-                "Sleep timer turned off."
-            }
         }
     }
 
     fun cancelSleepDrift() {
         viewModelScope.launch {
-            settingsRepository.cancelSleepDrift()
+            app.cancelSleepTimer()
             syncCurrentSettings()
-            statusMessageState.value = "Sleep timer turned off."
         }
     }
 
@@ -425,10 +363,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveLook(name: String) = change {
         val settings = settingsFlow.first()
-        val levels = AutoSleepResolver.steadyLevels(settings)
+        val (dim, warmth) = settings.levels
         val cleanName = SavedLooks.cleanName(name).ifEmpty { SavedLooks.nextName(settings.savedLooks) }
-        saveLook(SavedLook(cleanName, levels.dimPercent, levels.warmthPercent, levels.spectrum.id))
-        statusMessageState.value = "Saved as $cleanName."
+        saveLook(SavedLook(cleanName, dim, warmth))
     }
 
     fun removeLook(name: String) = change { removeLook(name) }
@@ -450,38 +387,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun selectAutoLevel(level: AutoLevel) = shown { app.chooseAutoLevel(level) }
+    /** On a TV this is only for the nights; on a phone the filter comes on so the choice can be seen. */
+    fun selectAutoLevel(level: AutoLevel) = shown {
+        if (isTv) app.chooseAutoLevel(level) else settingsRepository.setLevels(level.dimPercent, level.warmthPercent, turnOn = true)
+    }
 
     fun showPreview() = shown { app.previewPicture() }
 
-    fun applyLook(dimPercent: Int, warmthPercent: Int, spectrum: ColorSpectrumMode) = shown {
-        settingsRepository.applyLook(dimPercent, warmthPercent, spectrum, turnOn = !isTv)
-        if (isTv) app.previewPicture()
-    }
+    fun applyLook(look: SavedLook) = setLevels(look.dimPercent, look.warmthPercent)
 
-    /** Phone: Auto 1, 2 or 3 as the level for the nights, without switching the filter on now. */
-    fun setAutomaticLevel(level: AutoLevel) = change {
-        applyLook(level.dimPercent, level.warmthPercent, ColorSpectrumMode.WARM_AMBER, turnOn = false)
-    }
+    fun setDimPercent(percent: Int) = setLevels(dimPercent = percent)
 
-    fun setDimPercent(percent: Int) = shown {
-        if (isTv) app.chooseNightLevels(dimPercent = percent) else settingsRepository.setDimPercent(percent)
-    }
+    fun setWarmthPercent(percent: Int) = setLevels(warmthPercent = percent)
 
-    fun setWarmthPercent(percent: Int) = shown {
-        if (isTv) app.chooseNightLevels(warmthPercent = percent) else settingsRepository.setWarmthPercent(percent)
-    }
-
-    fun setColorSpectrumMode(mode: ColorSpectrumMode) = fineTune { setColorSpectrumMode(mode) }
-
-    fun setAntiFlashSoftenerPercent(percent: Int) = fineTune { setAntiFlashSoftenerPercent(percent) }
-
-    fun setEdgeVignettePercent(percent: Int) = fineTune { setEdgeVignettePercent(percent) }
-
-    private fun fineTune(edit: suspend SettingsRepository.() -> Unit) = shown {
-        app.leaveAutoLevel()
-        settingsRepository.edit()
-        app.previewPicture()
+    private fun setLevels(dimPercent: Int? = null, warmthPercent: Int? = null) = shown {
+        if (isTv) {
+            app.chooseNightLevels(dimPercent, warmthPercent)
+        } else {
+            settingsRepository.setLevels(dimPercent, warmthPercent, turnOn = true)
+        }
     }
 
     /** For changes that need the overlay permission to be seen. */
@@ -500,14 +424,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setPhoneRemote(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setPhoneRemote(enabled, PhoneRemote.newCode()) }
-    }
-
-
-    fun setDisplayPanelSelection(selection: DisplayPanelSelection) {
-        viewModelScope.launch {
-            settingsRepository.setDisplayPanelSelection(selection)
-            syncCurrentSettings()
-        }
     }
 
     fun toggleSystemBrightnessSync(context: Context, enabled: Boolean) {
@@ -549,20 +465,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun selectSoundProfilePreset(preset: SoundProfilePreset) {
         viewModelScope.launch {
             settingsRepository.applySoundProfilePreset(preset)
-            syncCurrentSettings()
-        }
-    }
-
-    fun setSubBassCutDb(db: Int) {
-        viewModelScope.launch {
-            settingsRepository.setSubBassCutDb(db)
-            syncCurrentSettings()
-        }
-    }
-
-    fun setDialogueClarityDb(db: Int) {
-        viewModelScope.launch {
-            settingsRepository.setDialogueClarityDb(db)
             syncCurrentSettings()
         }
     }
@@ -645,7 +547,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         openSettingsFallback(
             context = context,
             actions = listOf(Settings.ACTION_DREAM_SETTINGS, Settings.ACTION_DISPLAY_SETTINGS, Settings.ACTION_SETTINGS),
-            fallbackHint = "Open TV Settings -> System -> Ambient Mode / Screensaver -> LumaNight Dark Clock.",
+            fallbackHint = "Open TV Settings > System > Ambient Mode / Screensaver > LumaNight Dark Clock.",
         )
     }
 
@@ -662,7 +564,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         openSettingsFallback(
             context = context,
             actions = listOf(Settings.ACTION_DISPLAY_SETTINGS, Settings.ACTION_SETTINGS),
-            fallbackHint = "Open TV Settings -> Display & Sound -> Picture.",
+            fallbackHint = "Open TV Settings > Display & Sound > Picture.",
         )
     }
 
@@ -670,7 +572,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         openSettingsFallback(
             context = context,
             actions = listOf(Settings.ACTION_SOUND_SETTINGS, Settings.ACTION_SETTINGS),
-            fallbackHint = "Open TV Settings -> Display & Sound -> Sound.",
+            fallbackHint = "Open TV Settings > Display & Sound > Sound.",
         )
     }
 
@@ -687,7 +589,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         openSettingsFallback(
             context = context,
             actions = listOf(Settings.ACTION_SETTINGS),
-            fallbackHint = "Open Android TV Settings -> Apps -> Special app access -> Display over other apps.",
+            fallbackHint = "Open Android TV Settings > Apps > Special app access > Display over other apps.",
         )
     }
 

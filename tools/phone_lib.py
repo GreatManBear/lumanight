@@ -15,7 +15,7 @@ def sh(cmd): return adb('shell', cmd)
 def shot(name): (OUT / f'{name}.png').write_bytes(adb('exec-out', 'screencap', '-p', binary=True))
 
 def find(text):
-    sh('uiautomator dump /sdcard/ui.xml')
+    sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml')
     m = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), sh('cat /sdcard/ui.xml'))
     return ((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2) if m else None
 

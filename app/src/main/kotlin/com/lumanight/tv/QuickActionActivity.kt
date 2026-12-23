@@ -6,9 +6,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import com.lumanight.tv.capabilities.isTvDevice
 import com.lumanight.tv.model.AutoLevel
-import com.lumanight.tv.model.NightPreset
 import com.lumanight.tv.service.NightFilterService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -51,7 +49,7 @@ class QuickActionActivity : Activity() {
         app.appScope.launch {
             when (action) {
                 ACTION_QUICK_CYCLE_PRESET -> {
-                    val label = if (isTvDevice()) nextLevel(app) else nextPreset(app)
+                    val label = nextLevel(app)
                     Toast.makeText(app, "LumaNight: $label", Toast.LENGTH_SHORT).show()
                 }
 
@@ -76,31 +74,18 @@ class QuickActionActivity : Activity() {
         finish()
     }
 
-    /** Auto 1, Auto 2, Auto 3, off. Shows right away, because somebody pressed a button for it. */
+    /** Gentle, medium, strong, off. Shows right away, because somebody pressed a button for it. */
     private suspend fun nextLevel(app: LumaNightApplication): String {
         val settings = app.settingsRepository.settingsFlow.first()
         val isOn = app.evaluateNow(settings).effectiveEnabled
+        val current = settings.chosenLevel
         val next = when {
-            !isOn || !settings.autoModeEnabled -> AutoLevel.entries.first()
-            else -> AutoLevel.entries.getOrNull(settings.autoLevel.ordinal + 1)
+            !isOn || current == null -> AutoLevel.entries.first()
+            else -> AutoLevel.entries.getOrNull(current.ordinal + 1)
         }
         if (next != null) app.settingsRepository.setAutoLevel(next)
         if (isOn != (next != null)) app.setFilterByHand(next != null) else app.settingsChanged()
-        return next?.title ?: "off"
-    }
-
-    private suspend fun nextPreset(app: LumaNightApplication): String {
-        val order = listOf(
-            NightPreset.CINEMA_WARM,
-            NightPreset.EVENING_COMFORT,
-            NightPreset.LATE_NIGHT,
-            NightPreset.DEEP_SLEEP,
-            NightPreset.DAYTIME_CLEAR,
-        )
-        val current = app.settingsRepository.settingsFlow.first().selectedPresetId
-        val next = order[(order.indexOfFirst { it.id == current } + 1) % order.size]
-        app.applyPresetByHand(next)
-        return next.title
+        return next?.strength ?: "off"
     }
 
     companion object {

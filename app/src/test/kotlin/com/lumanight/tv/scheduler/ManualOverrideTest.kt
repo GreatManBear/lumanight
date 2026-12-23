@@ -53,7 +53,7 @@ class ManualOverrideTest {
         val settings = phone.switchedByHand(on = true, now = at(10, 15))
         var now = at(10, 15)
         while (now.isBefore(at(11, 6, 59))) {
-            assertEquals("level changed at $now", phone.customDimPercent, evaluate(settings, now).dimPercent)
+            assertEquals("level changed at $now", phone.dimPercent, evaluate(settings, now).dimPercent)
             now = now.plusMinutes(1)
         }
         assertFalse(evaluate(settings, at(11, 8)).effectiveEnabled)

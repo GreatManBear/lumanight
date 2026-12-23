@@ -24,10 +24,7 @@ import com.lumanight.tv.R
 import com.lumanight.tv.capabilities.TvCapabilities
 import com.lumanight.tv.capabilities.isTvDevice
 import com.lumanight.tv.engine.AutoSleepResolver
-import com.lumanight.tv.engine.CapabilityFlags
 import com.lumanight.tv.model.AppSettings
-import com.lumanight.tv.model.DisplayPanelProfile
-import com.lumanight.tv.model.DisplayPanelSelection
 import com.lumanight.tv.model.DriftEndAction
 import com.lumanight.tv.model.SleepNoiseMode
 import com.lumanight.tv.scheduler.ManualOverride
@@ -82,7 +79,7 @@ class NightFilterService : Service() {
         super.onCreate()
         ensureNotificationChannel()
         promoteToForeground()
-        app.capabilityDetector.setSensorMonitoringEnabled(true)
+        app.capabilityDetector.setAudioMonitoringEnabled(true)
         isScreenOn.value = getSystemService(PowerManager::class.java).isInteractive
         val screenEvents = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }
         ContextCompat.registerReceiver(this, screenReceiver, screenEvents, ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -119,14 +116,10 @@ class NightFilterService : Service() {
             }
             val settings = app.settingsRepository.settingsFlow.first()
             val caps = app.capabilityDetector.refreshCapabilities(forceReprobeDsp = false)
-            val panelProfile = DisplayPanelSelection.fromId(settings.displayPanelSelectionId).forcedProfile
-                ?: caps.panelDetection.detectedProfile
-            val useFastOrbit = settings.panelNightOptimizationEnabled && panelProfile == DisplayPanelProfile.OLED
             if (app.overlayManager.hasPendingCurtainRequest()) {
                 app.overlayManager.setSleepCurtainActive(
                     active = true,
                     showDimClock = settings.darkClockOnCurtain,
-                    fastPixelOrbit = useFastOrbit,
                 )
             }
             applyState(settings, caps)
@@ -149,7 +142,7 @@ class NightFilterService : Service() {
 
     override fun onDestroy() {
         unregisterReceiver(screenReceiver)
-        app.capabilityDetector.setSensorMonitoringEnabled(false)
+        app.capabilityDetector.setAudioMonitoringEnabled(false)
         app.capabilityDetector.setDarkRoomMonitoring(false)
         app.overlayManager.removeOverlay()
         app.audioController.releaseAllEffects()
@@ -200,19 +193,12 @@ class NightFilterService : Service() {
         if (settings.darkRoomEnabled && !evaluation.isOverridden &&
             ScheduleCalculator.hasActiveOverride(settings, nowEpochMillis)
         ) {
-            app.settingsRepository.setManualOverride(ManualOverride.NONE, endTimer = false)
+            app.settingsRepository.setManualOverride(ManualOverride.NONE, stopTimer = false)
         }
 
         val resolved = AutoSleepResolver.resolveEffectiveState(
             settings = settings,
             scheduleEvaluation = evaluation,
-            capabilities = CapabilityFlags(
-                isHdrCurrentlyActive = capabilities.isHdrCurrentlyActive,
-                ambientLux = capabilities.currentAmbientLux,
-                isVolumeFixed = capabilities.isVolumeFixed,
-                supportsGlobalSession0Dsp = capabilities.supportsGlobalSession0Dsp,
-                detectedPanelProfile = capabilities.panelDetection.detectedProfile,
-            ),
             nowEpochMillis = nowEpochMillis,
         )
 
@@ -265,15 +251,19 @@ class NightFilterService : Service() {
                 app.overlayManager.setSleepCurtainActive(
                     active = true,
                     showDimClock = settings.darkClockOnCurtain,
-                    fastPixelOrbit = resolved.fastOledBurnInOrbit,
                 )
             }
             app.settingsRepository.markDriftCompletedHandled(true)
         }
 
-        // A timer that ran out while the filter was off must not pause or black out the next evening.
-        if (!resolved.isFilterActive && (resolved.driftProgress ?: 0f) >= 1f) {
-            app.settingsRepository.cancelSleepDrift()
+        if ((resolved.driftProgress ?: 0f) >= 1f) {
+            when {
+                // A timer that ran out while the filter was off must not pause or black out the next evening.
+                !resolved.isFilterActive -> app.settingsRepository.cancelSleepDrift()
+                // In the morning the extra dimming goes, and the filter too if only the timer had switched it on.
+                !nowZoned.isBefore(ScheduleCalculator.morningAfterTimer(settings, nowZoned.zone)) ->
+                    if (settings.isAutomatic) app.settingsRepository.cancelSleepDrift() else app.cancelSleepTimer()
+            }
         }
 
         if (settings.scheduleEnabled) {

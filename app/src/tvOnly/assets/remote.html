@@ -6,19 +6,20 @@
 <meta name="color-scheme" content="dark">
 <title>LumaNight TV</title>
 <style>
-:root{--bg:#0b0f17;--card:#141b27;--raised:#1d2738;--line:#2b384f;--amber:#ffb74d;--cream:#f3efea;--muted:#9aa8be}
+:root{--bg:#0f1012;--card:#191a1d;--raised:#28292d;--line:#36373c;--amber:#ebbc78;--tonal:#3b3124;--cream:#efebe4;--muted:#a6a7ac}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--cream);font:16px/1.45 system-ui,sans-serif}
 main{max-width:520px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:14px}
-h1{font-size:24px;margin:0;color:#ffe0b2}
+h1{font-size:24px;margin:0;font-weight:600}
 h2{font-size:17px;margin:0 0 4px}
 p{margin:0;color:var(--muted);font-size:14px}
-section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:12px}
+section{background:var(--card);border-radius:22px;padding:16px;display:grid;gap:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .split{display:flex;justify-content:space-between;align-items:center;gap:12px}
 button{flex:1 1 auto;min-height:46px;padding:10px 16px;border:0;border-radius:23px;background:var(--raised);color:var(--cream);font:600 15px system-ui,sans-serif;cursor:pointer}
-button[aria-pressed=true]{background:var(--amber);color:#231400}
-button:focus-visible,input:focus-visible{outline:3px solid #ffe0b2;outline-offset:2px}
+button[aria-pressed=true]{background:var(--tonal);color:var(--amber)}
+button small{display:block;font-weight:400;color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cream);outline-offset:2px}
 .big{min-height:60px;font-size:18px;border-radius:30px;width:100%}
 label{display:grid;gap:4px;font-weight:600}
 label span{display:flex;justify-content:space-between}
@@ -26,7 +27,7 @@ output{color:var(--amber)}
 input[type=range]{width:100%;accent-color:var(--amber);height:32px;margin:0}
 input[type=time],input[type=text]{background:var(--raised);border:1px solid var(--line);border-radius:12px;color:var(--cream);font:600 17px system-ui,sans-serif;padding:10px 12px;min-height:46px;width:100%}
 #code{font-size:28px;letter-spacing:.3em;text-align:center}
-#note{position:sticky;top:8px;z-index:1;background:#3e2707;border:1px solid var(--amber);color:#ffe0b2;border-radius:14px;padding:10px 14px}
+#note{position:sticky;top:8px;z-index:1;background:var(--tonal);color:var(--cream);border-radius:14px;padding:10px 14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 [hidden]{display:none!important}
 </style>
@@ -51,7 +52,7 @@ input[type=time],input[type=text]{background:var(--raised);border:1px solid var(
 </section>
 <section>
   <h2>How strong</h2>
-  <div class="row"><button data-pick="level" value="auto_1">Auto 1</button><button data-pick="level" value="auto_2">Auto 2</button><button data-pick="level" value="auto_3">Auto 3</button></div>
+  <div class="row"><button data-pick="level" value="auto_1">Auto 1<small>Gentle</small></button><button data-pick="level" value="auto_2">Auto 2<small>Medium</small></button><button data-pick="level" value="auto_3">Auto 3<small>Strong</small></button></div>
   <label><span>Dim <output></output></span><input type="range" data-range="dim" min="0" max="80" step="1"></label>
   <label><span>Warmth <output></output></span><input type="range" data-range="warmth" min="0" max="100" step="1"></label>
 </section>

@@ -5,11 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
-import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.graphics.RadialGradient
-import android.graphics.Shader
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
@@ -31,26 +27,15 @@ import androidx.core.content.edit
 import com.lumanight.tv.R
 import com.lumanight.tv.capabilities.isTvDevice
 import com.lumanight.tv.engine.ResolvedNightState
-import com.lumanight.tv.model.AppSettings
-import com.lumanight.tv.model.ColorSpectrumMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Date
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-data class PanelOverlayRenderStyle(
-    val cornerGlowMask: Boolean = false,
-    val verticalViewingCompPercent: Int = 0,
-    val fastOledPixelOrbit: Boolean = false,
-)
-
 /**
- * Manages:
- * 1) The click-through dimmer, blue-light spectrum filter, and OLED/IPS/TN optical shaders.
- * 2) The Audio-Only Sleep Curtain (100% black screen while TV audio keeps playing).
- * 3) Optional WRITE_SETTINGS system brightness synchronization when supported.
+ * Draws the click-through filter and the black screen (sound keeps playing) over every app, and lowers Android's own
+ * brightness if the person allowed that.
  */
 class ScreenFilterOverlayManager(private val context: Context) {
 
@@ -93,32 +78,10 @@ class ScreenFilterOverlayManager(private val context: Context) {
     fun isCurtainActiveOrRequested(): Boolean =
         isCurtainAttached || _isCurtainActiveFlow.value || isCurtainRequested
 
-    fun applyOverlay(enabled: Boolean, dimPercent: Int, warmthPercent: Int) {
-        val spec = OverlayColorMath.computeOverlaySpec(
-            dimPercent = dimPercent,
-            warmthPercent = warmthPercent,
-            spectrumMode = ColorSpectrumMode.WARM_AMBER,
-        )
-        applyOverlay(enabled = enabled, spec = spec, edgeVignettePercent = 0)
-    }
-
-    fun applyOverlay(
-        enabled: Boolean,
-        spec: OverlayVisualSpec,
-        edgeVignettePercent: Int = 0,
-        panelStyle: PanelOverlayRenderStyle = PanelOverlayRenderStyle(),
-    ) {
-        val clampedVignette = edgeVignettePercent.coerceIn(0, AppSettings.MAX_EDGE_VIGNETTE_PERCENT)
-        val clampedVerticalComp = panelStyle.verticalViewingCompPercent.coerceIn(0, AppSettings.MAX_TN_VERTICAL_COMP_PERCENT)
-        if (!enabled || !hasOverlayPermission()) {
-            removeFilterOverlay()
-            return
-        }
-
-        if (spec.windowAlpha <= 0.001f && clampedVignette <= 0 && clampedVerticalComp <= 0) {
-            removeFilterOverlay()
-            return
-        }
+    /** Shows the filter at this strength, or fades it away when nothing of it would be visible. */
+    fun showFilter(dimPercent: Int, warmthPercent: Int) {
+        val spec = OverlayColorMath.computeOverlaySpec(dimPercent, warmthPercent)
+        if (spec.alphaByte == 0 || !hasOverlayPermission()) return hideFilter()
 
         val view = filterView ?: FilterCanvasView(appContext).also { filterView = it }
         val params = filterParams ?: createFilterLayoutParams().also { filterParams = it }
@@ -126,12 +89,7 @@ class ScreenFilterOverlayManager(private val context: Context) {
         // Window alpha stays capped at MAX_OVERLAY_ALPHA (0.80f) for Android 12+ pass-through compliance.
         // Pre-scaling drawn alphas by 1 / MAX_OVERLAY_ALPHA preserves exact effective screen opacity.
         params.alpha = OverlayColorMath.MAX_OVERLAY_ALPHA
-        view.updateStyle(
-            spec = spec,
-            edgeVignettePercent = clampedVignette,
-            cornerGlowMask = panelStyle.cornerGlowMask,
-            verticalCompPercent = clampedVerticalComp,
-        )
+        view.show(spec)
 
         if (!isFilterAttached) {
             runCatching {
@@ -157,29 +115,12 @@ class ScreenFilterOverlayManager(private val context: Context) {
     }
 
     /** Draws exactly what the resolver worked out. */
-    fun applyResolved(state: ResolvedNightState) = applyOverlay(
-        enabled = state.isFilterActive,
-        spec = OverlayColorMath.computeOverlaySpec(
-            dimPercent = state.dimPercent,
-            warmthPercent = state.warmthPercent,
-            spectrumMode = state.spectrumMode,
-            antiFlashPercent = state.antiFlashPercent,
-            extraDimBoostPercent = state.extraDimBoostPercent,
-            blackFloorLiftScale = state.blackFloorLiftScale,
-            warmthTintFloorScale = state.warmthTintFloorScale,
-        ),
-        edgeVignettePercent = state.edgeVignettePercent,
-        panelStyle = PanelOverlayRenderStyle(
-            cornerGlowMask = state.cornerGlowMaskActive,
-            verticalViewingCompPercent = state.verticalViewingCompPercent,
-            fastOledPixelOrbit = state.fastOledBurnInOrbit,
-        ),
-    )
+    fun applyResolved(state: ResolvedNightState) =
+        if (state.isFilterActive) showFilter(state.dimPercent, state.warmthPercent) else hideFilter()
 
     fun setSleepCurtainActive(
         active: Boolean,
         showDimClock: Boolean,
-        fastPixelOrbit: Boolean = false,
         onDismissedByUser: (() -> Unit)? = null,
     ) {
         if (!active || !hasOverlayPermission()) {
@@ -189,14 +130,13 @@ class ScreenFilterOverlayManager(private val context: Context) {
 
         if (isCurtainAttached) {
             isCurtainRequested = false
-            curtainView?.updateClockSettings(showDimClock, fastPixelOrbit)
+            curtainView?.setClockVisible(showDimClock)
             return
         }
 
         val view = SleepCurtainView(
             context = appContext,
             showClock = showDimClock,
-            fastPixelOrbit = fastPixelOrbit,
             onVolumeKey = { keyCode ->
                 val direction = when (keyCode) {
                     KeyEvent.KEYCODE_VOLUME_UP -> AudioManager.ADJUST_RAISE
@@ -283,12 +223,12 @@ class ScreenFilterOverlayManager(private val context: Context) {
     }
 
     fun removeOverlay() {
-        removeFilterOverlay()
+        hideFilter()
         removeSleepCurtain()
         restoreSystemBrightnessIfSaved()
     }
 
-    private fun removeFilterOverlay() {
+    fun hideFilter() {
         val view = filterView
         if (view == null || !isFilterAttached || isFilterFadingOut) return
         isFilterFadingOut = true
@@ -373,64 +313,26 @@ class ScreenFilterOverlayManager(private val context: Context) {
         }
     }
 
+    /** One flat color over everything. Changes glide instead of jumping. */
     private class FilterCanvasView(context: Context) : View(context) {
-        private var baseFillColor: Int = Color.TRANSPARENT
-        private var shownFillColor: Int = Color.TRANSPARENT
+        private var targetColor: Int = Color.TRANSPARENT
+        private var shownColor: Int = Color.TRANSPARENT
         private var colorAnimator: ValueAnimator? = null
-        private var vignettePercent: Int = 0
-        private var cornerGlowMask: Boolean = false
-        private var verticalCompPercent: Int = 0
-        private var cachedWidth: Int = -1
-        private var cachedHeight: Int = -1
-        private var cachedVignettePercent: Int = -1
-        private var cachedCornerGlowMask: Boolean = false
-        private var cachedVertWidth: Int = -1
-        private var cachedVertHeight: Int = -1
-        private var cachedVerticalCompPercent: Int = -1
-        private val vignettePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
-            isDither = true
-            isFilterBitmap = true
-        }
-        private val verticalCompPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
-            isDither = true
-            isFilterBitmap = true
-        }
 
-        fun updateStyle(
-            spec: OverlayVisualSpec,
-            edgeVignettePercent: Int,
-            cornerGlowMask: Boolean,
-            verticalCompPercent: Int,
-        ) {
-            val scaledAlpha = (spec.alphaByte / OverlayColorMath.MAX_OVERLAY_ALPHA)
-                .roundToInt()
-                .coerceIn(0, 255)
-            val newColor = Color.argb(scaledAlpha, spec.red, spec.green, spec.blue)
-            if (
-                newColor != baseFillColor ||
-                edgeVignettePercent != vignettePercent ||
-                cornerGlowMask != this.cornerGlowMask ||
-                verticalCompPercent != this.verticalCompPercent
-            ) {
-                if (newColor != baseFillColor) animateFillTo(newColor)
-                baseFillColor = newColor
-                vignettePercent = edgeVignettePercent
-                this.cornerGlowMask = cornerGlowMask
-                this.verticalCompPercent = verticalCompPercent
-                invalidate()
-            }
-        }
-
-        private fun animateFillTo(color: Int) {
+        fun show(spec: OverlayVisualSpec) {
+            val alpha = (spec.alphaByte / OverlayColorMath.MAX_OVERLAY_ALPHA).roundToInt().coerceIn(0, 255)
+            val color = Color.argb(alpha, spec.red, spec.green, spec.blue)
+            if (color == targetColor) return
+            targetColor = color
             colorAnimator?.cancel()
             if (!isAttachedToWindow) {
-                shownFillColor = color
+                shownColor = color
                 return
             }
-            colorAnimator = ValueAnimator.ofArgb(shownFillColor, color).apply {
+            colorAnimator = ValueAnimator.ofArgb(shownColor, color).apply {
                 duration = FADE_MS
                 addUpdateListener {
-                    shownFillColor = it.animatedValue as Int
+                    shownColor = it.animatedValue as Int
                     invalidate()
                 }
                 start()
@@ -439,97 +341,20 @@ class ScreenFilterOverlayManager(private val context: Context) {
 
         override fun onDetachedFromWindow() {
             colorAnimator?.cancel()
-            shownFillColor = baseFillColor
+            shownColor = targetColor
             super.onDetachedFromWindow()
         }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            if (Color.alpha(shownFillColor) > 0) {
-                canvas.drawColor(shownFillColor)
-            }
-            if (width <= 0 || height <= 0) return
-
-            if (vignettePercent > 0) {
-                if (
-                    width != cachedWidth ||
-                    height != cachedHeight ||
-                    vignettePercent != cachedVignettePercent ||
-                    cornerGlowMask != cachedCornerGlowMask
-                ) {
-                    rebuildVignetteShader()
-                }
-                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), vignettePaint)
-            }
-
-            if (verticalCompPercent > 0) {
-                if (
-                    width != cachedVertWidth ||
-                    height != cachedVertHeight ||
-                    verticalCompPercent != cachedVerticalCompPercent
-                ) {
-                    rebuildVerticalStabilizerShader()
-                }
-                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), verticalCompPaint)
-            }
-        }
-
-        private fun rebuildVignetteShader() {
-            cachedWidth = width
-            cachedHeight = height
-            cachedVignettePercent = vignettePercent
-            cachedCornerGlowMask = cornerGlowMask
-
-            val centerX = width / 2f
-            val centerY = height / 2f
-            val radius = hypot(centerX, centerY).coerceAtLeast(1f)
-            val maxEdgeAlpha = if (cornerGlowMask) 235 else 220
-            val edgeAlpha = ((vignettePercent / 100f) * 255f).roundToInt().coerceIn(0, maxEdgeAlpha)
-            val edgeColor = Color.argb(edgeAlpha, 0, 0, 0)
-            val midColor = Color.argb((edgeAlpha * if (cornerGlowMask) 0.36f else 0.25f).roundToInt(), 0, 0, 0)
-            val stops = if (cornerGlowMask) {
-                floatArrayOf(0f, 0.44f, 0.74f, 1.0f)
-            } else {
-                floatArrayOf(0f, 0.56f, 0.80f, 1.0f)
-            }
-
-            vignettePaint.shader = RadialGradient(
-                centerX,
-                centerY,
-                radius,
-                intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, midColor, edgeColor),
-                stops,
-                Shader.TileMode.CLAMP,
-            )
-        }
-
-        private fun rebuildVerticalStabilizerShader() {
-            cachedVertWidth = width
-            cachedVertHeight = height
-            cachedVerticalCompPercent = verticalCompPercent
-
-            val bottomAlpha = ((verticalCompPercent / 100f) * 210f).roundToInt().coerceIn(0, 210)
-            val midAlpha = (bottomAlpha * 0.42f).roundToInt()
-            val midColor = Color.argb(midAlpha, 24, 10, 0)
-            val bottomColor = Color.argb(bottomAlpha, 24, 10, 0)
-
-            verticalCompPaint.shader = LinearGradient(
-                0f,
-                0f,
-                0f,
-                height.toFloat(),
-                intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, midColor, bottomColor),
-                floatArrayOf(0f, 0.35f, 0.72f, 1.0f),
-                Shader.TileMode.CLAMP,
-            )
+            canvas.drawColor(shownColor)
         }
     }
 
     @Suppress("DEPRECATION")
     private inner class SleepCurtainView(
         context: Context,
-        private var showClock: Boolean,
-        private var fastPixelOrbit: Boolean,
+        showClock: Boolean,
         private val onVolumeKey: (Int) -> Unit,
         private val onDismiss: () -> Unit,
     ) : FrameLayout(context) {
@@ -552,21 +377,16 @@ class ScreenFilterOverlayManager(private val context: Context) {
         }
 
         private var driftStep = 0
-        private var dimHintScheduled = false
-
-        private val orbitIntervalMs: Long
-            get() = if (fastPixelOrbit) 25_000L else 45_000L
 
         private val tickRunnable = object : Runnable {
             override fun run() {
                 updateClockAndBurnInPosition()
-                mainHandler.postDelayed(this, orbitIntervalMs)
+                mainHandler.postDelayed(this, CLOCK_MOVE_MS)
             }
         }
 
         private val whisperDimRunnable = Runnable {
-            val targetAlpha = if (fastPixelOrbit) 0.10f else 0.14f
-            infoContainer.animate().alpha(targetAlpha).setDuration(1200L).start()
+            infoContainer.animate().alpha(0.12f).setDuration(1200L).start()
         }
 
         init {
@@ -592,24 +412,14 @@ class ScreenFilterOverlayManager(private val context: Context) {
             val lp = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER)
             addView(infoContainer, lp)
 
-            updateClockSettings(showClock, fastPixelOrbit)
+            setClockVisible(showClock)
             updateClockAndBurnInPosition()
-            mainHandler.postDelayed(tickRunnable, orbitIntervalMs)
-            if (!dimHintScheduled) {
-                dimHintScheduled = true
-                mainHandler.postDelayed(whisperDimRunnable, 6_000L)
-            }
+            mainHandler.postDelayed(tickRunnable, CLOCK_MOVE_MS)
+            mainHandler.postDelayed(whisperDimRunnable, 6_000L)
         }
 
-        fun updateClockSettings(visible: Boolean, fastOrbit: Boolean) {
-            showClock = visible
-            val orbitChanged = fastPixelOrbit != fastOrbit
-            fastPixelOrbit = fastOrbit
+        fun setClockVisible(visible: Boolean) {
             clockTextView.visibility = if (visible) VISIBLE else GONE
-            if (orbitChanged) {
-                mainHandler.removeCallbacks(tickRunnable)
-                mainHandler.postDelayed(tickRunnable, orbitIntervalMs)
-            }
         }
 
         fun stopTimers() {
@@ -683,20 +493,7 @@ class ScreenFilterOverlayManager(private val context: Context) {
 
         private fun updateClockAndBurnInPosition() {
             clockTextView.text = clockFormatter.format(Date())
-            val offsets = if (fastPixelOrbit) {
-                listOf(
-                    -160f to -85f,
-                    150f to -75f,
-                    -120f to 90f,
-                    165f to 80f,
-                    0f to -105f,
-                    0f to 100f,
-                    -180f to 10f,
-                    175f to -15f,
-                )
-            } else {
-                listOf(-90f to -50f, 80f to -40f, -60f to 55f, 95f to 45f, 0f to -65f, 0f to 60f)
-            }
+            val offsets = listOf(-160f to -85f, 150f to -75f, -120f to 90f, 165f to 80f, 0f to -105f, 0f to 100f, -180f to 10f, 175f to -15f)
             driftStep = (driftStep + 1) % offsets.size
             val (dx, dy) = offsets[driftStep]
             infoContainer.translationX = dx
@@ -707,6 +504,7 @@ class ScreenFilterOverlayManager(private val context: Context) {
     private companion object {
         const val DOUBLE_TAP_WINDOW_MS = 600L
         const val FADE_MS = 350L
+        const val CLOCK_MOVE_MS = 30_000L
         const val KEY_LEVEL = "original_level"
         const val KEY_MODE = "original_mode"
     }

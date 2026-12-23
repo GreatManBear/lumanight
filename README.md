@@ -61,3 +61,13 @@ The Phone Remote page and the Internet permission are in `app/src/tvOnly`, so th
 ## Privacy
 
 Nothing is collected or sent to anyone. [Privacy policy](https://greatmanbear.github.io/lumanight-privacy/)
+
+## Suggestions
+
+Ideas and bug reports are welcome in [Issues](https://github.com/GreatManBear/lumanight/issues). Please leave out email addresses and other personal details. For code changes, open an issue first. By sending code, you agree that it can be used in LumaNight, including the version on Google Play and any paid version.
+
+## License
+
+You can read the code, learn from it, change it and share it for **noncommercial** purposes, as long as you keep the credit line and the license with it. Selling it or using it in a commercial product isn't allowed without permission: ask at kiarashapps@gmail.com. The full terms are in the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
+
+The LumaNight name, icon and store pictures are not part of that license, so please give your own version a different name and icon. The Gradle wrapper files come from Gradle and keep their own Apache 2.0 license.

@@ -8,12 +8,14 @@ A night light, sleep timer and black screen for Android TV, Google TV, phones an
 
 ## Join the test
 
-LumaNight is in closed testing on Google Play, and more testers are very welcome.
+LumaNight is in closed testing on Google Play, and more testers are very welcome. Use the same Google account for every step.
 
-1. Email the Gmail address you use on Google Play to **kiarashapps@gmail.com**. Please don't post it in an issue, because issues are public.
-2. Once you hear back, open the [join link](https://play.google.com/apps/testing/com.lumanight.tv) and choose **Become a tester**. It only works after your address has been added.
-3. Install LumaNight on your phone, tablet or TV with the same Google account.
-4. Please stay in the test for at least 14 days.
+1. Join the [LumaNight Testers group](https://groups.google.com/g/lumanight-testers). Other members can't see who is in it.
+2. Open the [test page](https://play.google.com/apps/testing/com.lumanight.tv) and choose **Become a tester**.
+3. Install LumaNight from Google Play on your phone, tablet or TV.
+4. Please stay in the group and the test for at least 14 days.
+
+If the test page says the app isn't available, try again later: access can take a few days to open. Still stuck? Write to kiarashapps@gmail.com.
 
 ## What it does
 

@@ -8,7 +8,7 @@ try:
     if PART in ('all', 'tonight'):
         fresh(); time.sleep(2); wait_overlays(0, 'nothing on after install'); shot('60-tv-simple')
         assert 'Auto Night Light' in focused(), focused(); print('PASS starts on the main button')
-        assert not find('Picture') and not find('Sound'), 'extra pages in simple view'; print('PASS simple view hides the extra pages')
+        assert not find('Picture'), 'extra pages in simple view'; print('PASS simple view hides the extra pages')
         key('CENTER'); time.sleep(1.5); wait_overlays(0, 'switched on by day: the picture stays normal')
         assert 'Ready. Starts softly at' in screen(), 'no start time'; print('PASS says when it starts')
         go('Auto 2'); key('RIGHT'); key('CENTER'); wait_overlays(1, 'choosing a strength previews it'); time.sleep(8); wait_overlays(0, 'and goes back by itself')

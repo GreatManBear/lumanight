@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.lumanight.tv.LumaNightApplication
 import com.lumanight.tv.Preview
 import com.lumanight.tv.audio.AudioDiagnostics
+import com.lumanight.tv.audio.DemoState
 import com.lumanight.tv.capabilities.TvCapabilities
 import com.lumanight.tv.capabilities.isTvDevice
 import com.lumanight.tv.data.SettingsRepository
@@ -25,7 +26,6 @@ import com.lumanight.tv.model.ScheduleRepeat
 import com.lumanight.tv.model.SleepNoiseMode
 import com.lumanight.tv.model.SoundProfilePreset
 import com.lumanight.tv.remote.PhoneRemote
-import com.lumanight.tv.scheduler.LatitudeZone
 import com.lumanight.tv.scheduler.ScheduleBoundaries
 import com.lumanight.tv.scheduler.ScheduleCalculator
 import com.lumanight.tv.scheduler.ScheduleEvaluation
@@ -77,6 +77,7 @@ data class MainUiState(
     val preview: Preview? = null,
     val phoneRemoteAvailable: Boolean = false,
     val phoneRemoteAddress: String? = null,
+    val soundDemo: DemoState = DemoState.OFF,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -111,6 +112,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val statusMessage: String?,
         val preview: Preview?,
         val phoneRemoteAddress: String?,
+        val soundDemo: DemoState,
     )
 
     private val uiOverlayFlow = combine(
@@ -122,6 +124,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         statusMessageState,
         app.preview,
         PhoneRemote.address,
+        app.soundDemo.state,
     ) { values ->
         val baseAudio = values[0] as AudioDiagnostics
         val activeSessions = values[1] as Int
@@ -137,6 +140,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             statusMessage = statusMessage,
             preview = values[6] as Preview?,
             phoneRemoteAddress = values[7] as String?,
+            soundDemo = values[8] as DemoState,
         )
     }
 
@@ -173,6 +177,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             preview = snapshot.preview,
             phoneRemoteAvailable = phoneRemoteAvailable,
             phoneRemoteAddress = snapshot.phoneRemoteAddress,
+            soundDemo = snapshot.soundDemo,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -299,13 +304,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setLatitudeZone(zone: LatitudeZone) {
-        viewModelScope.launch {
-            settingsRepository.setLatitudeZone(zone)
-            syncCurrentSettings()
-        }
-    }
-
     fun setSolarSunsetOffsetMinutes(offset: Int) {
         viewModelScope.launch {
             settingsRepository.setSolarSunsetOffsetMinutes(offset)
@@ -392,7 +390,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (isTv) app.chooseAutoLevel(level) else settingsRepository.setLevels(level.dimPercent, level.warmthPercent, turnOn = true)
     }
 
-    fun showPreview() = shown { app.previewPicture() }
+    /** The app shows both halves itself meanwhile, so the real filter steps aside. */
+    fun setComparing(comparing: Boolean) {
+        if (overlayManager.isPaused == comparing) return
+        overlayManager.isPaused = comparing
+        viewModelScope.launch { syncCurrentSettings() }
+    }
 
     fun applyLook(look: SavedLook) = setLevels(look.dimPercent, look.warmthPercent)
 
@@ -466,7 +469,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             settingsRepository.applySoundProfilePreset(preset)
             syncCurrentSettings()
+            app.soundDemo.useStyle(demoConfig())
         }
+    }
+
+    /** Null stops it. */
+    fun playSoundDemo(withNightSound: Boolean?) {
+        when {
+            withNightSound == null -> app.soundDemo.stop()
+            app.soundDemo.state.value == DemoState.OFF -> viewModelScope.launch {
+                if (audioController.getAudioDiagnostics().currentVolume == 0) {
+                    statusMessageState.value = "The sound is off. Turn the volume up a little to hear the demo."
+                }
+                app.soundDemo.start(demoConfig())
+            }
+            else -> app.soundDemo.choose(withNightSound)
+        }
+    }
+
+    private suspend fun demoConfig() =
+        AutoSleepResolver.nightSound(settingsRepository.settingsFlow.first(), enabled = true)
+
+    override fun onCleared() {
+        overlayManager.isPaused = false
+        app.soundDemo.stop()
     }
 
     fun setNightVolumePercent(percent: Int) {

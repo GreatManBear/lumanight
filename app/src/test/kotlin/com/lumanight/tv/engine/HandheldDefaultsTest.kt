@@ -9,6 +9,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -48,8 +49,8 @@ class HandheldDefaultsTest {
     fun phoneDefaults_onlyDimAndTint() {
         val state = resolve(AppSettings.handheldDefaults().copy(filterEnabled = true))
         assertTrue(state.isFilterActive)
-        assertEquals(10, state.dimPercent)
-        assertEquals(25, state.warmthPercent)
+        assertEquals(5, state.dimPercent)
+        assertEquals(15, state.warmthPercent)
         assertFalse(state.audioConfig.dspEnabled)
         assertNull(state.targetVolumeCapPercent)
         assertEquals(SleepNoiseMode.OFF, state.noiseBedMode)
@@ -85,7 +86,7 @@ class HandheldDefaultsTest {
     @Test
     fun phoneSunsetSchedule_startsAtSunset() {
         val phone = AppSettings.handheldDefaults().copy(scheduleEnabled = true, useSolarSchedule = true)
-        val times = ScheduleCalculator.resolveBoundaries(phone, 355, "America/New_York")
+        val times = ScheduleCalculator.resolveBoundaries(phone, LocalDate.of(2026, 12, 21), ZoneId.of("America/New_York"))
         assertEquals(times.eveningStartMinutes, times.nightStartMinutes)
         assertEquals(phone.dimPercent, resolve(phone).dimPercent)
     }

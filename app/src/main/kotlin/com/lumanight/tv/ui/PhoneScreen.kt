@@ -1,5 +1,6 @@
 package com.lumanight.tv.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +45,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.lumanight.tv.R
+import com.lumanight.tv.audio.DemoState
+import com.lumanight.tv.edition.Edition
 import com.lumanight.tv.model.AppSettings
 import com.lumanight.tv.model.AutoLevel
 import com.lumanight.tv.model.DriftEndAction
@@ -65,6 +69,10 @@ import java.util.Locale
 data class PhoneActions(
     val onToggleFilter: () -> Unit = {},
     val onEngageCurtain: () -> Unit = {},
+    val onComparingChange: (Boolean) -> Unit = {},
+    val onNightSoundChange: (Boolean) -> Unit = {},
+    val onSoundDemo: (withNightSound: Boolean?) -> Unit = {},
+    val onBrightnessPercentChange: (Int) -> Unit = {},
     val onLevelChange: (AutoLevel) -> Unit = {},
     val onApplyLook: (SavedLook) -> Unit = {},
     val onDimChange: (Int) -> Unit = {},
@@ -131,6 +139,18 @@ fun PhoneScreen(uiState: MainUiState, actions: PhoneActions) {
     val more = uiState.settings.advancedMode
     var namingLook by rememberSaveable { mutableStateOf(false) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
+    var comparing by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+
+    LifecycleStartEffect(comparing) {
+        actions.onComparingChange(comparing)
+        onStopOrDispose { actions.onComparingChange(false) }
+    }
+    LaunchedEffect(more) { if (!more) actions.onSoundDemo(null) }
+    if (comparing) {
+        PhoneCompare(uiState, actions, onDone = { comparing = false })
+        return
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -144,7 +164,7 @@ fun PhoneScreen(uiState: MainUiState, actions: PhoneActions) {
         val wide = maxWidth >= 680.dp
         Column(
             modifier = Modifier
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                 .widthIn(max = if (wide) 1000.dp else 560.dp)
                 .fillMaxWidth()
@@ -161,7 +181,7 @@ fun PhoneScreen(uiState: MainUiState, actions: PhoneActions) {
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CardColumn(Modifier.weight(1f)) {
-                        FilterCard(uiState, actions)
+                        FilterCard(uiState, actions, onCompare = { comparing = true })
                         BlackScreenCard(actions)
                         if (more) {
                             LooksCard(uiState.settings, actions, onSave = { namingLook = true })
@@ -172,20 +192,24 @@ fun PhoneScreen(uiState: MainUiState, actions: PhoneActions) {
                         AutomaticCard(uiState, actions)
                         TimerCard(uiState, actions)
                         if (more) {
+                            NightSoundCard(uiState, actions)
                             SleepSoundCard(uiState.settings, actions)
                             ScreenCard(uiState, actions)
+                            Edition.PhoneDeviceCard()
                         }
                     }
                 }
             } else {
-                FilterCard(uiState, actions)
+                FilterCard(uiState, actions, onCompare = { comparing = true })
                 AutomaticCard(uiState, actions)
                 TimerCard(uiState, actions)
                 BlackScreenCard(actions)
                 if (more) {
                     LooksCard(uiState.settings, actions, onSave = { namingLook = true })
+                    NightSoundCard(uiState, actions)
                     SleepSoundCard(uiState.settings, actions)
                     ScreenCard(uiState, actions)
+                    Edition.PhoneDeviceCard()
                     TilesCard(actions)
                 }
             }
@@ -216,7 +240,7 @@ private fun CardColumn(modifier: Modifier, content: @Composable ColumnScope.() -
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FilterCard(uiState: MainUiState, actions: PhoneActions) {
+private fun FilterCard(uiState: MainUiState, actions: PhoneActions, onCompare: () -> Unit) {
     val settings = uiState.settings
     val allowed = uiState.capabilities.hasOverlayPermission
     val isOn = uiState.resolvedState.isFilterActive && allowed
@@ -253,6 +277,7 @@ private fun FilterCard(uiState: MainUiState, actions: PhoneActions) {
         PercentSlider("Dim", settings.dimPercent, 0, AppSettings.MAX_DIM_PERCENT, allowed, actions.onDimChange)
         PercentSlider("Warmth", settings.warmthPercent, 0, AppSettings.MAX_WARMTH_PERCENT, allowed, actions.onWarmthChange)
         if (settings.isAutomatic && !isOn) Caption("You'll see changes the next time the filter turns on.")
+        TextButton(onClick = onCompare) { Text("Compare before and after") }
     }
 }
 
@@ -436,6 +461,7 @@ private fun BlackScreenCard(actions: PhoneActions) = PhoneCard {
 @Composable
 private fun HiddenButOn(uiState: MainUiState) {
     val hidden = listOfNotNull(
+        "night sound".takeIf { uiState.settings.nightSoundEnabled },
         "sleep sound".takeIf { uiState.settings.autoAmbientBedEnabled },
         "lower screen brightness".takeIf {
             uiState.settings.systemBrightnessSyncEnabled && uiState.capabilities.hasWriteSettingsPermission
@@ -463,6 +489,59 @@ private fun LooksCard(settings: AppSettings, actions: PhoneActions, onSave: () -
 }
 
 @Composable
+private fun NightSoundCard(uiState: MainUiState, actions: PhoneActions) {
+    if (!uiState.capabilities.supportsAnyDspEngine) return
+    val demo = uiState.soundDemo
+    PhoneCard {
+        SwitchRow(
+            title = "Night sound",
+            subtitle = "While the filter is on, quiet voices come up and loud scenes come down. Works in apps that allow it.",
+            checked = uiState.settings.nightSoundEnabled,
+            onChange = actions.onNightSoundChange,
+        )
+        if (demo == DemoState.OFF || demo == DemoState.LOADING) {
+            FilledTonalButton(onClick = { actions.onSoundDemo(false) }, enabled = demo == DemoState.OFF) { Text("Play a before and after") }
+        } else {
+            Segments(
+                options = listOf(DemoState.WITHOUT, DemoState.WITH),
+                selected = demo,
+                label = { if (it == DemoState.WITH) "With" else "Without" },
+                onSelect = { actions.onSoundDemo(it == DemoState.WITH) },
+            )
+            TextButton(onClick = { actions.onSoundDemo(null) }) { Text("Stop") }
+        }
+    }
+}
+
+/** Drag the line. The strengths can be tried right there, and what is chosen stays. */
+@Composable
+private fun PhoneCompare(uiState: MainUiState, actions: PhoneActions, onDone: () -> Unit) {
+    BackHandler(onBack = onDone)
+    val (dim, warmth) = uiState.settings.levels
+    CompareView(dim, warmth, draggable = true) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(16.dp)
+                .widthIn(max = 480.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PhoneCard {
+                Segments(
+                    options = AutoLevel.entries,
+                    selected = uiState.settings.chosenLevel,
+                    label = AutoLevel::strength,
+                    onSelect = actions.onLevelChange,
+                )
+                Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SleepSoundCard(settings: AppSettings, actions: PhoneActions) = PhoneCard {
     val sound = if (settings.autoAmbientBedEnabled) SleepNoiseMode.fromId(settings.sleepNoiseModeId) else SleepNoiseMode.OFF
     CardTitle("Sleep sound", "Plays quietly while the filter is on")
@@ -487,6 +566,16 @@ private fun ScreenCard(uiState: MainUiState, actions: PhoneActions) = PhoneCard 
         checked = uiState.settings.systemBrightnessSyncEnabled && uiState.capabilities.hasWriteSettingsPermission,
         onChange = actions.onBrightnessSyncChange,
     )
+    if (uiState.settings.systemBrightnessSyncEnabled && uiState.capabilities.hasWriteSettingsPermission) {
+        PercentSlider(
+            "Brightness at night",
+            uiState.settings.systemBrightnessPercent,
+            AppSettings.MIN_SYSTEM_BRIGHTNESS_PERCENT,
+            AppSettings.MAX_SYSTEM_BRIGHTNESS_PERCENT,
+            true,
+            actions.onBrightnessPercentChange,
+        )
+    }
     SwitchRow(
         title = "Clock on the black screen",
         subtitle = "Faint, and moves slowly",

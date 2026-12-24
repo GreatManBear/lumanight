@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.ZonedDateTime
 
 /**
@@ -145,6 +146,7 @@ class NightFilterService : Service() {
         app.capabilityDetector.setAudioMonitoringEnabled(false)
         app.capabilityDetector.setDarkRoomMonitoring(false)
         app.overlayManager.removeOverlay()
+        app.deepControls?.release()
         app.audioController.releaseAllEffects()
         app.sleepSoundGenerator.stop()
         serviceScope.cancel()
@@ -204,13 +206,20 @@ class NightFilterService : Service() {
 
         // A preview clears itself, so an idle service must not cut it short.
         val preview = app.preview.value
-        if (resolved.isFilterActive || preview != Preview.PICTURE) app.overlayManager.applyResolved(resolved)
+        val layer = app.deepControls?.apply(resolved, paused = app.overlayManager.isPaused)?.let { (dim, warmth) ->
+            resolved.copy(dimPercent = dim, warmthPercent = warmth)
+        } ?: resolved
+        if (resolved.isFilterActive || preview != Preview.PICTURE) app.overlayManager.applyResolved(layer)
         app.overlayManager.applySystemBrightnessSync(
             enabled = resolved.systemBrightnessSyncEnabled,
             targetPercent = resolved.systemBrightnessPercent,
             strength = resolved.systemBrightnessStrength,
         )
 
+        app.deepControls?.let { deep ->
+            val sessions = if (resolved.audioConfig.dspEnabled) withContext(Dispatchers.IO) { deep.findSoundSessions() } else emptySet()
+            app.audioController.setFoundSessions(sessions)
+        }
         app.audioController.applyResolvedAudioConfig(
             config = resolved.audioConfig,
             capabilities = capabilities,

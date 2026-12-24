@@ -77,6 +77,8 @@ object ScheduleCalculator {
     // "Friday night from 12:30 AM" means early Saturday, not early Friday.
     private const val EARLY_HOURS_LIMIT_MINUTES = 5 * 60
 
+    private val FULL_AFTER_SUNSET = 21 * 60 + 30..23 * 60
+
     private class Night(
         val enabled: Boolean,
         val start: ZonedDateTime,
@@ -91,8 +93,8 @@ object ScheduleCalculator {
 
     fun resolveBoundaries(
         settings: AppSettings,
-        dayOfYear: Int = LocalDate.now().dayOfYear,
-        zoneId: String = ZoneId.systemDefault().id,
+        date: LocalDate = LocalDate.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
     ): ScheduleBoundaries {
         if (!settings.useSolarSchedule) {
             return ScheduleBoundaries(
@@ -102,19 +104,23 @@ object ScheduleCalculator {
             )
         }
 
-        val zone = LatitudeZone.fromId(settings.latitudeZoneId)
-        val lat = SolarScheduleCalculator.resolveLatitudeDegrees(zone, zoneId)
-        val (sunset, sunrise) = SolarScheduleCalculator.computeSunsetAndSunriseMinutes(dayOfYear, lat)
+        val (sunset, sunrise) = SolarScheduleCalculator.sunTimes(date, zone)
         val offset = settings.solarSunsetOffsetMinutes.coerceIn(
             AppSettings.MIN_SOLAR_OFFSET_MINUTES,
             AppSettings.MAX_SOLAR_OFFSET_MINUTES,
         )
-        val eveningStart = normalizeMinutes(sunset + offset)
-        val nightStart = if (settings.isHandheld) eveningStart else normalizeMinutes(eveningStart + 120)
+        val eveningStart = sunset + offset
+        // Full strength on a TV also means less volume and the sleep sound, which nobody wants at 6 PM in December.
+        // And a late summer sunset must not push it past bedtime.
+        val nightStart = if (settings.isHandheld) {
+            eveningStart
+        } else {
+            maxOf(eveningStart + 30, (eveningStart + 120).coerceIn(FULL_AFTER_SUNSET))
+        }
         return ScheduleBoundaries(
             dayStartMinutes = normalizeMinutes(sunrise),
-            eveningStartMinutes = eveningStart,
-            nightStartMinutes = nightStart,
+            eveningStartMinutes = normalizeMinutes(eveningStart),
+            nightStartMinutes = normalizeMinutes(nightStart),
         )
     }
 
@@ -197,11 +203,11 @@ object ScheduleCalculator {
         val nightStart: Int
         val end: Int
         if (settings.useSolarSchedule) {
-            val today = resolveBoundaries(settings, date.dayOfYear, zone.id)
+            val today = resolveBoundaries(settings, date, zone)
             enabled = true
             eveningStart = today.eveningStartMinutes
             nightStart = today.nightStartMinutes
-            end = resolveBoundaries(settings, date.plusDays(1).dayOfYear, zone.id).dayStartMinutes
+            end = resolveBoundaries(settings, date.plusDays(1), zone).dayStartMinutes
         } else {
             val plan = settings.nightPlan(date.dayOfWeek)
             enabled = plan.enabled
@@ -301,7 +307,7 @@ object ScheduleCalculator {
     fun morningAfterTimer(settings: AppSettings, zone: ZoneId): ZonedDateTime {
         val ended = Instant.ofEpochMilli(settings.driftStartEpochMillis + settings.driftDurationMinutes * MILLIS_PER_MINUTE)
             .atZone(zone)
-        val morning = resolveBoundaries(settings, ended.dayOfYear, zone.id).dayStartMinutes.toLong()
+        val morning = resolveBoundaries(settings, ended.toLocalDate(), zone).dayStartMinutes.toLong()
         val today = ended.toLocalDate().atStartOfDay().plusMinutes(morning).atZone(zone)
         return if (today.isAfter(ended)) today else today.plusDays(1)
     }

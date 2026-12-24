@@ -175,7 +175,7 @@ class AutoSleepResolverTest {
     @Test
     fun ownLevel_isUsedOnlyWithoutAnAutoLevel() {
         assertEquals(40 to 60, AppSettings(autoModeEnabled = false, dimPercent = 40, warmthPercent = 60).levels)
-        assertEquals(10 to 25, AppSettings(dimPercent = 40, warmthPercent = 60).levels)
+        assertEquals(5 to 15, AppSettings(dimPercent = 40, warmthPercent = 60).levels)
         val phone = AppSettings.handheldDefaults()
         assertEquals(AutoLevel.GENTLE, phone.chosenLevel)
         assertEquals(null, phone.copy(dimPercent = 11).chosenLevel)

@@ -24,7 +24,6 @@ import com.lumanight.tv.model.SavedLooks
 import com.lumanight.tv.model.ScheduleRepeat
 import com.lumanight.tv.model.SleepNoiseMode
 import com.lumanight.tv.model.SoundProfilePreset
-import com.lumanight.tv.scheduler.LatitudeZone
 import com.lumanight.tv.scheduler.ManualOverride
 import com.lumanight.tv.scheduler.ScheduleCalculator
 import kotlinx.coroutines.flow.Flow
@@ -53,7 +52,22 @@ internal class OldSettingsMigration(private val isTv: Boolean) : DataMigration<P
 
         if (before < 2 && isTv) leaveSleepStyle(prefs)
         if (prefs[stringPreferencesKey("color_spectrum_mode_id")] == "neutral_dim") prefs[keys.WARMTH_PERCENT] = 0
+        if (before < 4) softenReadyMadeLevels(prefs)
         return prefs
+    }
+
+    /** 1.6.0 made every strength softer. The sound styles changed as well, so their old stored values must go. */
+    private fun softenReadyMadeLevels(prefs: MutablePreferences) {
+        val keys = SettingsRepository.Keys
+        val softer = mapOf((10 to 25) to AutoLevel.GENTLE, (20 to 35) to AutoLevel.MEDIUM, (32 to 45) to AutoLevel.STRONG)
+        softer[prefs[keys.DIM_PERCENT] to prefs[keys.WARMTH_PERCENT]]?.let {
+            prefs[keys.DIM_PERCENT] = it.dimPercent
+            prefs[keys.WARMTH_PERCENT] = it.warmthPercent
+        }
+        val softerVolume = mapOf(30 to AutoLevel.GENTLE, 22 to AutoLevel.MEDIUM, 15 to AutoLevel.STRONG)
+        if (isTv) softerVolume[prefs[keys.NIGHT_VOLUME_PERCENT]]?.let { prefs[keys.NIGHT_VOLUME_PERCENT] = it.nightVolumePercent }
+        val style = SoundProfilePreset.fromId(prefs[keys.SOUND_PROFILE_PRESET_ID] ?: SoundProfilePreset.BALANCED_NIGHT.id)
+        if (style != SoundProfilePreset.CUSTOM_DSP) SettingsRepository.writeSoundValues(prefs, style)
     }
 
     private fun leaveSleepStyle(prefs: MutablePreferences) {
@@ -74,7 +88,7 @@ internal class OldSettingsMigration(private val isTv: Boolean) : DataMigration<P
     override suspend fun cleanUp() = Unit
 
     private companion object {
-        const val VERSION = 3
+        const val VERSION = 4
     }
 }
 
@@ -142,7 +156,6 @@ class SettingsRepository(private val context: Context) {
 
             // Solar Schedule
             useSolarSchedule = prefs[Keys.USE_SOLAR_SCHEDULE] ?: false,
-            latitudeZoneId = prefs[Keys.LATITUDE_ZONE_ID] ?: LatitudeZone.AUTO_TIMEZONE.id,
             solarSunsetOffsetMinutes = (prefs[Keys.SOLAR_SUNSET_OFFSET_MINUTES] ?: 0)
                 .coerceIn(AppSettings.MIN_SOLAR_OFFSET_MINUTES, AppSettings.MAX_SOLAR_OFFSET_MINUTES),
 
@@ -370,12 +383,6 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    suspend fun setLatitudeZone(zone: LatitudeZone) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[Keys.LATITUDE_ZONE_ID] = zone.id
-        }
-    }
-
     suspend fun setSolarSunsetOffsetMinutes(offsetMinutes: Int) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.SOLAR_SUNSET_OFFSET_MINUTES] = offsetMinutes.coerceIn(
@@ -510,6 +517,14 @@ class SettingsRepository(private val context: Context) {
     private fun writeSoundProfile(prefs: MutablePreferences, preset: SoundProfilePreset) {
         prefs[Keys.SOUND_PROFILE_PRESET_ID] = preset.id
         if (preset != SoundProfilePreset.CUSTOM_DSP) {
+            writeSoundValues(prefs, preset)
+            prefs[Keys.DIALOGUE_BOOST_ENABLED] = true
+            prefs[Keys.AUTO_NIGHT_SOUND_ENABLED] = true
+        }
+    }
+
+    internal companion object {
+        fun writeSoundValues(prefs: MutablePreferences, preset: SoundProfilePreset) {
             prefs[Keys.SUB_BASS_CUT_DB] = preset.subBassCutDb
             prefs[Keys.LOW_MID_DB] = preset.lowMidDb
             prefs[Keys.DIALOGUE_CLARITY_DB] = preset.dialogueClarityDb
@@ -518,8 +533,6 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.LIMITER_CEILING_DB] = preset.limiterCeilingDb
             prefs[Keys.MAKEUP_GAIN_DB] = preset.makeupGainDb
             prefs[Keys.CALM_NARROW_SOUNDSTAGE] = preset.narrowSoundstage
-            prefs[Keys.DIALOGUE_BOOST_ENABLED] = true
-            prefs[Keys.AUTO_NIGHT_SOUND_ENABLED] = true
         }
     }
 
@@ -565,7 +578,6 @@ class SettingsRepository(private val context: Context) {
         val TIMER_TURNED_FILTER_ON = booleanPreferencesKey("timer_turned_filter_on")
 
         val USE_SOLAR_SCHEDULE = booleanPreferencesKey("use_solar_schedule")
-        val LATITUDE_ZONE_ID = stringPreferencesKey("latitude_zone_id")
         val SOLAR_SUNSET_OFFSET_MINUTES = intPreferencesKey("solar_sunset_offset_minutes")
 
         val SYSTEM_BRIGHTNESS_SYNC_ENABLED = booleanPreferencesKey("system_brightness_sync_enabled")

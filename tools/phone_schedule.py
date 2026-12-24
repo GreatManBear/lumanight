@@ -35,7 +35,7 @@ def looks():
     tap('Save this look', 10); shot('42-name'); sh('input text Movie'); time.sleep(.5); tap('Save', 0)
     wait_text('Remove', 'look saved'); shot('43-looks')
     top(); wait_text('Movie', 'saved look appears with the others')
-    tap('Strong'); wait_overlays(1, 'look turns filter on'); tap('Movie'); wait_text('10%', 'saved look brings its levels back')
+    tap('Strong'); wait_overlays(1, 'look turns filter on'); tap('Movie'); wait_text('5%', 'saved look brings its levels back')
     tap('Night filter'); wait_overlays(0, 'off')
 
 def week():

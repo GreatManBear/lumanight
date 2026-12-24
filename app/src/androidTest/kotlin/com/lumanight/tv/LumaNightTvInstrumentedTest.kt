@@ -134,7 +134,7 @@ class LumaNightTvInstrumentedTest {
     fun simpleView_hidesTheExtraPages() {
         val advancedOn = AtomicBoolean(false)
         show(MainUiState(), TvActions(onAdvancedChange = { advancedOn.set(it) }))
-        listOf("Picture", "Sound", "Phone Remote").forEach { composeTestRule.onNodeWithText(it).assertDoesNotExist() }
+        listOf("Picture", "Phone Remote").forEach { composeTestRule.onNodeWithText(it).assertDoesNotExist() }
         press("More Settings")
         assertTrue(advancedOn.get())
     }

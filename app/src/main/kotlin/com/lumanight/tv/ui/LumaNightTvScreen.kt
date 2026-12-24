@@ -58,7 +58,10 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.lumanight.tv.Preview
+import com.lumanight.tv.audio.DemoState
+import com.lumanight.tv.edition.Edition
 import com.lumanight.tv.R
 import com.lumanight.tv.model.AppSettings
 import com.lumanight.tv.model.AutoLevel
@@ -70,7 +73,6 @@ import com.lumanight.tv.model.ScheduleRepeat
 import com.lumanight.tv.model.SleepNoiseMode
 import com.lumanight.tv.model.SoundProfilePreset
 import com.lumanight.tv.remote.QrCode
-import com.lumanight.tv.scheduler.LatitudeZone
 import com.lumanight.tv.scheduler.ScheduleCalculator
 import com.lumanight.tv.scheduler.formatTimeOfDay
 import com.lumanight.tv.scheduler.nightStatus
@@ -98,7 +100,8 @@ enum class TvPage(val title: String, val advancedOnly: Boolean = false) {
     TONIGHT("Tonight"),
     SCHEDULE("Schedule"),
     PICTURE("Picture", advancedOnly = true),
-    SOUND("Sound", advancedOnly = true),
+    SOUND("Sound"),
+    DEVICE("Device"),
     PHONE("Phone Remote"),
     HELP("Help"),
 }
@@ -107,7 +110,7 @@ enum class TvPage(val title: String, val advancedOnly: Boolean = false) {
 data class TvActions(
     val onAutoNightChange: (Boolean) -> Unit = {},
     val onToggleNow: () -> Unit = {},
-    val onPreview: () -> Unit = {},
+    val onComparingChange: (Boolean) -> Unit = {},
     val onBlackScreen: () -> Unit = {},
     val onAutoLevelChange: (AutoLevel) -> Unit = {},
     val onStartTimer: (Int) -> Unit = {},
@@ -118,7 +121,6 @@ data class TvActions(
     val onSleepSoundLevelChange: (Int) -> Unit = {},
 
     val onUseSunsetChange: (Boolean) -> Unit = {},
-    val onRegionChange: (LatitudeZone) -> Unit = {},
     val onSunsetOffsetChange: (Int) -> Unit = {},
     val onRepeatChange: (ScheduleRepeat) -> Unit = {},
     val onAdjustNightStart: (Int) -> Unit = {},
@@ -139,6 +141,7 @@ data class TvActions(
     val onClockChange: (Boolean) -> Unit = {},
     val onOpenPictureSettings: () -> Unit = {},
 
+    val onSoundDemo: (withNightSound: Boolean?) -> Unit = {},
     val onNightSoundChange: (Boolean) -> Unit = {},
     val onSoundProfileChange: (SoundProfilePreset) -> Unit = {},
     val onLowerVolumeChange: (Boolean) -> Unit = {},
@@ -165,12 +168,16 @@ data class TvActions(
 fun LumaNightTvScreen(uiState: MainUiState, actions: TvActions) {
     val advanced = uiState.settings.advancedMode
     val pages = TvPage.entries.filter {
-        (advanced || !it.advancedOnly) && (it != TvPage.PHONE || uiState.phoneRemoteAvailable)
+        (advanced || !it.advancedOnly) && (it != TvPage.PHONE || uiState.phoneRemoteAvailable) &&
+            (it != TvPage.DEVICE || Edition.HAS_DEVICE_PAGE)
     }
     var chosenPage by rememberSaveable { mutableStateOf(TvPage.TONIGHT) }
     // Leaving advanced mode also leaves its pages.
     val page = chosenPage.takeIf { it in pages } ?: TvPage.TONIGHT
     var showPrivacyPolicy by rememberSaveable { mutableStateOf(false) }
+    var comparing by rememberSaveable { mutableStateOf(false) }
+    var compared by remember { mutableStateOf(false) }
+    val compareFocus = remember { FocusRequester() }
     val firstFocus = remember { FocusRequester() }
     val menuFocus = remember { FocusRequester() }
     val pageFocus = remember { FocusRequester() }
@@ -185,8 +192,21 @@ fun LumaNightTvScreen(uiState: MainUiState, actions: TvActions) {
             else -> chosenPage = TvPage.TONIGHT
         }
     }
-    LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
-    LaunchedEffect(page) { scroll.scrollTo(0) }
+    LaunchedEffect(comparing) {
+        if (comparing) compared = true else runCatching { (if (compared) compareFocus else firstFocus).requestFocus() }
+    }
+    LaunchedEffect(page) {
+        scroll.scrollTo(0)
+        if (page != TvPage.SOUND) actions.onSoundDemo(null)
+    }
+    LifecycleStartEffect(comparing) {
+        actions.onComparingChange(comparing)
+        onStopOrDispose { actions.onComparingChange(false) }
+    }
+    if (comparing) {
+        TvCompare(uiState, actions, onDone = { comparing = false })
+        return
+    }
 
     Box(Modifier.fillMaxSize().background(LumaColors.ObsidianBg)) {
         Row(
@@ -228,10 +248,11 @@ fun LumaNightTvScreen(uiState: MainUiState, actions: TvActions) {
                     CompositionLocalProvider(LocalMenuFocus provides menuFocus) {
                         if (!uiState.capabilities.hasOverlayPermission) PermissionCard(actions)
                         when (page) {
-                            TvPage.TONIGHT -> TonightPage(uiState, actions, firstFocus)
+                            TvPage.TONIGHT -> TonightPage(uiState, actions, firstFocus, compareFocus, onCompare = { comparing = true })
                             TvPage.SCHEDULE -> SchedulePage(uiState, actions)
                             TvPage.PICTURE -> PicturePage(uiState, actions)
                             TvPage.SOUND -> SoundPage(uiState, actions)
+                            TvPage.DEVICE -> Edition.TvDevicePage()
                             TvPage.PHONE -> PhonePage(uiState, actions)
                             TvPage.HELP -> HelpPage(uiState, actions, onShowPrivacyPolicy = { showPrivacyPolicy = true })
                         }
@@ -257,6 +278,31 @@ fun LumaNightTvScreen(uiState: MainUiState, actions: TvActions) {
             )
         }
         if (showPrivacyPolicy) PrivacyDialog(onClose = { showPrivacyPolicy = false })
+    }
+}
+
+/** The filter on one half of a picture. The three strengths can be tried right there. */
+@Composable
+private fun TvCompare(uiState: MainUiState, actions: TvActions, onDone: () -> Unit) {
+    val settings = uiState.settings
+    val (dim, warmth) = settings.levels
+    val done = remember { FocusRequester() }
+    BackHandler(onBack = onDone)
+    LaunchedEffect(Unit) { runCatching { done.requestFocus() } }
+    CompareView(dim, warmth, draggable = false) {
+        Row(
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AutoLevel.entries.forEach { level ->
+                TvActionButton(
+                    text = level.strength,
+                    selected = settings.chosenLevel == level,
+                    onClick = { actions.onAutoLevelChange(level) },
+                )
+            }
+            TvActionButton("Done", onDone, Modifier.focusRequester(done))
+        }
     }
 }
 
@@ -342,7 +388,7 @@ private fun NavigationRail(
 }
 
 @Composable
-private fun TonightPage(uiState: MainUiState, actions: TvActions, firstFocus: FocusRequester) {
+private fun TonightPage(uiState: MainUiState, actions: TvActions, firstFocus: FocusRequester, compareFocus: FocusRequester, onCompare: () -> Unit) {
     val settings = uiState.settings
     val resolved = uiState.resolvedState
     val isOn = resolved.isFilterActive
@@ -378,7 +424,7 @@ private fun TonightPage(uiState: MainUiState, actions: TvActions, firstFocus: Fo
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         TvActionButton(if (isOn) "Turn Off Now" else "Turn On Now", actions.onToggleNow, Modifier.weight(1f))
-        TvActionButton("Preview", actions.onPreview, Modifier.weight(1f), enabled = !isOn)
+        TvActionButton("Compare", onCompare, Modifier.weight(1f).focusRequester(compareFocus))
         TvActionButton("Black Screen", actions.onBlackScreen, Modifier.weight(1f))
     }
 
@@ -510,7 +556,7 @@ private fun SchedulePage(uiState: MainUiState, actions: TvActions) {
             val start = if (settings.eveningStageEnabled) boundaries.eveningStartMinutes else boundaries.nightStartMinutes
             "Today from ${formatTimeOfDay(context, start)} to ${formatTimeOfDay(context, boundaries.dayStartMinutes)}, every night"
         } else {
-            "Moves with the seasons. Estimated from the time zone, no location used."
+            "Moves with the seasons. Worked out from the TV's time zone, no location used."
         },
         checked = settings.useSolarSchedule,
         onCheckedChange = actions.onUseSunsetChange,
@@ -520,7 +566,7 @@ private fun SchedulePage(uiState: MainUiState, actions: TvActions) {
     TvToggleRow(
         title = "Soft Start",
         subtitle = when {
-            settings.useSolarSchedule -> "Half as strong from sunset, full strength two hours later"
+            settings.useSolarSchedule -> "Half as strong from sunset, full strength at ${formatTimeOfDay(context, boundaries.nightStartMinutes)}"
             settings.scheduleRepeat == ScheduleRepeat.EVERY_NIGHT ->
                 "Half as strong from ${formatTimeOfDay(context, settings.eveningStartMinutes)} until the night starts"
             else -> "Half as strong for ${spokenMinutes(ScheduleCalculator.eveningLeadMinutes(settings))} before the night starts"
@@ -554,17 +600,6 @@ private fun SchedulePage(uiState: MainUiState, actions: TvActions) {
     )
 
     if (settings.advancedMode && settings.useSolarSchedule) {
-        TvSectionCard {
-            TvCardText("Region", "Only used to estimate sunset")
-            TvChoiceGrid(items = LatitudeZone.entries, columns = 3) { zone, mod ->
-                TvActionButton(
-                    text = zone.label,
-                    selected = LatitudeZone.fromId(settings.latitudeZoneId) == zone,
-                    onClick = { actions.onRegionChange(zone) },
-                    modifier = mod,
-                )
-            }
-        }
         TvStepperBar(
             label = "Start Before or After Sunset",
             value = settings.solarSunsetOffsetMinutes,
@@ -798,7 +833,7 @@ private fun SoundPage(uiState: MainUiState, actions: TvActions) {
     TvToggleRow(
         title = "Night Sound",
         subtitle = if (caps.supportsAnyDspEngine) {
-            "Clearer voices, less boom, softer loud scenes. Works in apps that allow it."
+            "Quiet voices come up, loud scenes come down. Works in apps that allow it."
         } else {
             "This TV doesn't let apps change the sound. Lowering the volume still works."
         },
@@ -817,6 +852,42 @@ private fun SoundPage(uiState: MainUiState, actions: TvActions) {
                     onClick = { actions.onSoundProfileChange(preset) },
                     modifier = mod,
                 )
+            }
+        }
+    }
+
+    if (caps.supportsAnyDspEngine) {
+        TvSectionCard {
+            val demo = uiState.soundDemo
+            val playing = demo == DemoState.WITHOUT || demo == DemoState.WITH
+            val demoFocus = remember { FocusRequester() }
+            var wasPlaying by remember { mutableStateOf(false) }
+            // The buttons change places, so the remote has to be led along.
+            LaunchedEffect(playing) {
+                if (playing != wasPlaying) runCatching { demoFocus.requestFocus() }
+                wasPlaying = playing
+            }
+            TvCardText(
+                "Hear the Difference",
+                when (demo) {
+                    DemoState.OFF -> "A short film scene: quiet voices, then a bang. First without Night Sound, then with it."
+                    DemoState.LOADING -> "Getting ready..."
+                    DemoState.WITHOUT -> "Playing without Night Sound"
+                    DemoState.WITH -> "Playing with Night Sound"
+                },
+            )
+            if (!playing) {
+                TvActionButton(
+                    text = "Play the Demo",
+                    onClick = { if (demo == DemoState.OFF) actions.onSoundDemo(false) },
+                    modifier = Modifier.focusRequester(demoFocus),
+                )
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TvActionButton("Without", { actions.onSoundDemo(false) }, selected = demo == DemoState.WITHOUT)
+                    TvActionButton("With", { actions.onSoundDemo(true) }, Modifier.focusRequester(demoFocus), selected = demo == DemoState.WITH)
+                    TvActionButton("Stop", { actions.onSoundDemo(null) })
+                }
             }
         }
     }

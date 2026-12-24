@@ -1,6 +1,5 @@
 package com.lumanight.tv.model
 
-import com.lumanight.tv.scheduler.LatitudeZone
 import java.time.DayOfWeek
 
 /** Everything that is saved between nights. */
@@ -56,7 +55,6 @@ data class AppSettings(
 
     // Solar Schedule (offline sunset / sunrise)
     val useSolarSchedule: Boolean = false,
-    val latitudeZoneId: String = LatitudeZone.AUTO_TIMEZONE.id,
     val solarSunsetOffsetMinutes: Int = 0,
 
     val systemBrightnessSyncEnabled: Boolean = false,
@@ -130,7 +128,7 @@ data class AppSettings(
     companion object {
         const val MAX_DIM_PERCENT = 80
         /** How much darker the sleep timer makes the picture by the time it ends. */
-        const val TIMER_EXTRA_DIM_PERCENT = 20
+        const val TIMER_EXTRA_DIM_PERCENT = 12
         const val MAX_WARMTH_PERCENT = 100
         const val MIN_SOLAR_OFFSET_MINUTES = -60
         const val MAX_SOLAR_OFFSET_MINUTES = 60
@@ -153,7 +151,7 @@ data class AppSettings(
         const val MIN_LIMITER_DB = -12
         const val MAX_LIMITER_DB = -1
         const val MIN_MAKEUP_DB = 0
-        const val MAX_MAKEUP_DB = 8
+        const val MAX_MAKEUP_DB = 14
 
         const val MIN_NOISE_LEVEL_PERCENT = 5
         const val MAX_NOISE_LEVEL_PERCENT = 60
@@ -162,7 +160,7 @@ data class AppSettings(
         const val DEFAULT_NIGHT_START_MINUTES = 22 * 60 + 30    // 10:30 PM
         const val DEFAULT_DAY_START_MINUTES = 7 * 60            // 7:00 AM
         const val DEFAULT_FADE_DURATION_MINUTES = 15
-        const val DEFAULT_NIGHT_VOLUME_PERCENT = 30
+        const val DEFAULT_NIGHT_VOLUME_PERCENT = 35
         const val DEFAULT_DRIFT_DURATION_MINUTES = 60
         const val DEFAULT_SYSTEM_BRIGHTNESS_PERCENT = 20
         const val DEFAULT_SLEEP_WHISPER_VOLUME_PERCENT = 9

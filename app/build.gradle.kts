@@ -14,6 +14,9 @@ val uploadKey = Properties().apply {
 // doesn't. Same code, two bundles: add -PtvOnly for the TV one. Version codes: phone odd, TV the next even one.
 val tvOnly = providers.gradleProperty("tvOnly").isPresent
 
+// LumaNight Plus, the edition on GitHub with deeper controls: one APK for phones and TVs, next to the Play one.
+val plus = providers.gradleProperty("plus").isPresent
+
 android {
   namespace = "com.lumanight.tv"
   compileSdk = 37
@@ -22,9 +25,9 @@ android {
     applicationId = "com.lumanight.tv"
     minSdk = 28
     targetSdk = 36
-    versionCode = if (tvOnly) 12 else 11
+    versionCode = if (tvOnly) 14 else 13
     manifestPlaceholders["requiresTv"] = tvOnly
-    versionName = "1.5.0"
+    versionName = "1.6.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
@@ -39,12 +42,26 @@ android {
     }
   }
 
+  if (plus) defaultConfig.applicationId = "com.lumanight.tv.plus"
+
   buildTypes {
     release {
       signingConfig = signingConfigs.getByName("release")
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+  }
+
+  sourceSets {
+    getByName("main").kotlin.directories.add(if (plus) "src/plus/kotlin" else "src/play/kotlin")
+    if (plus) {
+      listOf("debug", "release").forEach {
+        getByName(it).manifest.srcFile("src/plus/AndroidManifest.xml")
+        getByName(it).res.directories.add("src/plus/res")
+      }
+      getByName("main").assets.directories.add("src/tvOnly/assets")
+      getByName("test").kotlin.directories.add("src/plusTest/kotlin")
     }
   }
 

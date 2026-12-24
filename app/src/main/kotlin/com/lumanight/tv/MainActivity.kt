@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
             ensureNotificationPermissionIfNeeded()
             viewModel.toggleMasterFilter()
         },
-        onPreview = viewModel::showPreview,
+        onComparingChange = viewModel::setComparing,
         onBlackScreen = {
             ensureNotificationPermissionIfNeeded()
             viewModel.engageSleepCurtain()
@@ -88,7 +88,6 @@ class MainActivity : ComponentActivity() {
         onSleepSoundChange = viewModel::setSleepNoiseMode,
         onSleepSoundLevelChange = viewModel::setSleepNoiseLevelPercent,
         onUseSunsetChange = viewModel::setUseSolarSchedule,
-        onRegionChange = viewModel::setLatitudeZone,
         onSunsetOffsetChange = viewModel::setSolarSunsetOffsetMinutes,
         onRepeatChange = viewModel::setScheduleRepeat,
         onAdjustNightStart = viewModel::adjustNightStartMinutes,
@@ -107,6 +106,7 @@ class MainActivity : ComponentActivity() {
         onSystemBrightnessPercentChange = viewModel::setSystemBrightnessPercent,
         onClockChange = viewModel::setDarkClockOnCurtain,
         onOpenPictureSettings = { viewModel.openNativeDisplaySettings(this) },
+        onSoundDemo = viewModel::playSoundDemo,
         onNightSoundChange = viewModel::setAutoNightSoundEnabled,
         onSoundProfileChange = viewModel::selectSoundProfilePreset,
         onLowerVolumeChange = viewModel::setAutoVolumeDriftEnabled,
@@ -136,6 +136,10 @@ class MainActivity : ComponentActivity() {
             ensureNotificationPermissionIfNeeded()
             viewModel.engageSleepCurtain()
         },
+        onComparingChange = viewModel::setComparing,
+        onNightSoundChange = viewModel::setAutoNightSoundEnabled,
+        onSoundDemo = viewModel::playSoundDemo,
+        onBrightnessPercentChange = viewModel::setSystemBrightnessPercent,
         onLevelChange = viewModel::selectAutoLevel,
         onApplyLook = viewModel::applyLook,
         onDimChange = viewModel::setDimPercent,
@@ -185,6 +189,11 @@ class MainActivity : ComponentActivity() {
             Icon.createWithResource(this, if (isFilter) R.drawable.ic_night_tile else R.drawable.ic_black_tile),
             mainExecutor,
         ) { }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.playSoundDemo(null)
     }
 
     override fun onResume() {

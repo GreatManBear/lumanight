@@ -9,7 +9,7 @@ try:
         key('CENTER'); wait_overlays(0, 'old: waits for the night'); shot('80-old')
     else:
         tap('Bedtime'); wait_overlays(1, 'old: Bedtime look on'); tap('Set hours'); time.sleep(1.5); shot('80-old')
-    adb('install', '-r', NEW); time.sleep(5); print(version()); assert '1.5.0' in version()
+    adb('install', '-r', NEW); time.sleep(5); print(version()); assert '1.6.0' in version()
     sh(f'am start -S -n {PKG}/.MainActivity'); time.sleep(3); shot('81-new')
     if TV:
         xml = screen(); assert 'Auto Night Light' in xml and 'Auto 1' in xml, 'new screen missing'; print('PASS new screen')

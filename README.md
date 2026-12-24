@@ -20,18 +20,41 @@ If the test page says the app isn't available, try again later: access can take 
 ## What it does
 
 - **Auto Night Light on TV:** dims and warms the picture a little every night, in three strengths. Changes made by day are only previewed.
+- **Compare:** a split screen shows the picture with and without the filter.
 - **Night filter on phones and tablets:** Gentle, Medium or Strong, by hand, at set hours, from sunset to sunrise or when the room gets dark.
 - **Schedule:** the same hours every night, different hours per night, or sunset to sunrise without using your location.
 - **Sleep timer:** slowly gets darker and quieter, then shows a black screen and can pause what's playing.
+- **Night Sound:** softens loud bangs and brings voices forward, with a short demo to hear the difference.
 - **Black screen:** hides the picture while the sound keeps playing.
 - **Sleep sounds on TV:** rain, ocean, fireplace or a deep hum.
 - **Phone Remote on TV:** change the settings from a phone's browser on your home network. It is off by default and needs the code shown on the TV.
+
+![Compare: the picture without and with the filter](docs/tv-compare.png)
 
 | Phone | Phone Remote |
 |---|---|
 | <img src="docs/phone-home.png" width="220" alt="LumaNight on a phone"> | <img src="docs/tv-phone-remote.png" width="520" alt="The Phone Remote page on a TV"> |
 
-LumaNight draws a layer over the picture. It can't lower the TV's own backlight, and some protected video may not be affected.
+LumaNight draws a layer over the picture. It can't lower the TV's own backlight (LumaNight Plus can on some TVs, see below), and some protected video may not be affected.
+
+## LumaNight Plus: deeper controls
+
+Plus is a separate version for people who are comfortable with adb. It is not on Google Play and installs next to the normal app, on phones and TVs. Use only one of the two at a time.
+
+It adds a **Device** page that changes the device's own settings, as far as the device has them:
+
+- the TV's backlight, brightness, contrast and similar picture settings, with a lower backlight at night
+- Android's own Night Light and Extra Dim, instead of a layer over the picture
+- Night Sound in players that normally can't be reached
+
+The original values are saved first and put back in the morning, or when you choose Undo. What is available differs per brand, and many TVs keep their picture settings closed. So far Plus has only been tested on emulators, so please [report](https://github.com/GreatManBear/lumanight/issues) how it works on your TV.
+
+To unlock the page once, turn on USB or network debugging on the device, connect with adb and run:
+
+```sh
+adb shell pm grant com.lumanight.tv.plus android.permission.WRITE_SECURE_SETTINGS
+adb shell pm grant com.lumanight.tv.plus android.permission.DUMP
+```
 
 ## Build it
 
@@ -40,9 +63,10 @@ You need JDK 17 or newer and the Android SDK (platform 37). Android 9 or newer r
 ```sh
 ./gradlew testDebugUnitTest assembleDebug           # phone and tablet
 ./gradlew testDebugUnitTest assembleDebug -PtvOnly  # TV, with Phone Remote
+./gradlew testDebugUnitTest assembleDebug -Pplus    # LumaNight Plus, phone and TV
 ```
 
-Both builds write to the same folder, so copy the first APK before building the second. If a TV hides the "Display over other apps" setting:
+All builds write to the same folder, so copy one APK before building the next. If a TV hides the "Display over other apps" setting:
 
 ```sh
 adb shell appops set com.lumanight.tv SYSTEM_ALERT_WINDOW allow
@@ -59,7 +83,7 @@ Code is in `app/src/main/kotlin/com/lumanight/tv`:
 | `scheduler` | nights, hours and sunset |
 | `remote` | the small web server behind Phone Remote |
 
-The Phone Remote page and the Internet permission are in `app/src/tvOnly`, so the phone version has neither. `tools` has the scripts that test the app on emulators.
+The Phone Remote page and the Internet permission are in `app/src/tvOnly`, so the phone version has neither. LumaNight Plus is in `app/src/plus`. `tools` has the scripts that test the app on emulators.
 
 ## Privacy
 

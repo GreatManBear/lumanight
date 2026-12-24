@@ -67,6 +67,13 @@ class ScreenFilterOverlayManager(private val context: Context) {
     private var appliedBrightnessPercent: Int? = null
     private var writtenBrightness: Int? = null
 
+    /** True while the app compares pictures itself; the real filter would cover both halves. */
+    var isPaused = false
+        set(value) {
+            field = value
+            if (value) hideFilter()
+        }
+
     fun hasOverlayPermission(): Boolean = Settings.canDrawOverlays(appContext)
 
     fun markCurtainRequested(requested: Boolean) {
@@ -81,7 +88,7 @@ class ScreenFilterOverlayManager(private val context: Context) {
     /** Shows the filter at this strength, or fades it away when nothing of it would be visible. */
     fun showFilter(dimPercent: Int, warmthPercent: Int) {
         val spec = OverlayColorMath.computeOverlaySpec(dimPercent, warmthPercent)
-        if (spec.alphaByte == 0 || !hasOverlayPermission()) return hideFilter()
+        if (spec.alphaByte == 0 || isPaused || !hasOverlayPermission()) return hideFilter()
 
         val view = filterView ?: FilterCanvasView(appContext).also { filterView = it }
         val params = filterParams ?: createFilterLayoutParams().also { filterParams = it }

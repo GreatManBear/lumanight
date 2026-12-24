@@ -5,9 +5,12 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.lumanight.tv.audio.NightAudioController
 import com.lumanight.tv.audio.SleepSoundGenerator
+import com.lumanight.tv.audio.SoundDemo
 import com.lumanight.tv.capabilities.TvCapabilityDetector
 import com.lumanight.tv.capabilities.isTvDevice
 import com.lumanight.tv.data.SettingsRepository
+import com.lumanight.tv.edition.DeepControls
+import com.lumanight.tv.edition.Edition
 import com.lumanight.tv.model.AppSettings
 import com.lumanight.tv.model.AutoLevel
 import com.lumanight.tv.model.SleepNoiseMode
@@ -38,6 +41,10 @@ class LumaNightApplication : Application() {
     val overlayManager: ScreenFilterOverlayManager by lazy { ScreenFilterOverlayManager(this) }
     val audioController: NightAudioController by lazy { NightAudioController(this) }
     val sleepSoundGenerator: SleepSoundGenerator by lazy { SleepSoundGenerator() }
+    val soundDemo: SoundDemo by lazy { SoundDemo(this, audioController, appScope) }
+
+    /** Only in the GitHub edition. */
+    val deepControls: DeepControls? by lazy { Edition.deepControls(this) }
     val scheduleManager: NightScheduleManager by lazy { NightScheduleManager(this) }
 
     private var previewJob: Job? = null

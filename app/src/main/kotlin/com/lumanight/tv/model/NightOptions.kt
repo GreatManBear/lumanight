@@ -11,9 +11,9 @@ enum class AutoLevel(
     val warmthPercent: Int,
     val nightVolumePercent: Int,
 ) {
-    GENTLE("auto_1", "Auto 1", "Gentle", 10, 25, 30),
-    MEDIUM("auto_2", "Auto 2", "Medium", 20, 35, 22),
-    STRONG("auto_3", "Auto 3", "Strong", 32, 45, 15);
+    GENTLE("auto_1", "Auto 1", "Gentle", 5, 15, 35),
+    MEDIUM("auto_2", "Auto 2", "Medium", 10, 25, 28),
+    STRONG("auto_3", "Auto 3", "Strong", 20, 35, 20);
 
     companion object {
         fun fromId(id: String): AutoLevel = entries.firstOrNull { it.id == id } ?: GENTLE
@@ -27,10 +27,10 @@ enum class CompressionStrength(
     val thresholdDb: Float,
 ) {
     OFF("off", "Off (1:1)", 1.0f, 0f),
-    LIGHT("light", "Light (2:1)", 2.0f, -18f),
-    MEDIUM("medium", "Medium (4:1)", 4.0f, -22f),
-    HEAVY_SLEEP("heavy_sleep", "Heavy Sleep (6:1)", 6.0f, -26f),
-    MAX_LEVELER("max_leveler", "Broadcast Leveler (8:1)", 8.0f, -30f);
+    LIGHT("light", "Light (2:1)", 2.0f, -34f),
+    MEDIUM("medium", "Medium (2.5:1)", 2.5f, -38f),
+    HEAVY_SLEEP("heavy_sleep", "Heavy Sleep (5:1)", 5.0f, -42f),
+    MAX_LEVELER("max_leveler", "Broadcast Leveler (8:1)", 8.0f, -44f);
 
     companion object {
         fun fromId(id: String): CompressionStrength =
@@ -61,7 +61,7 @@ enum class SoundProfilePreset(
         trebleSoftenDb = -5,
         compression = CompressionStrength.HEAVY_SLEEP,
         limiterCeilingDb = -6,
-        makeupGainDb = 4,
+        makeupGainDb = 12,
         narrowSoundstage = true,
     ),
     BALANCED_NIGHT(
@@ -74,7 +74,7 @@ enum class SoundProfilePreset(
         trebleSoftenDb = -2,
         compression = CompressionStrength.MEDIUM,
         limiterCeilingDb = -3,
-        makeupGainDb = 3,
+        makeupGainDb = 11,
         narrowSoundstage = false,
     ),
     CLEAR_DIALOGUE(
@@ -87,7 +87,7 @@ enum class SoundProfilePreset(
         trebleSoftenDb = 0,
         compression = CompressionStrength.MEDIUM,
         limiterCeilingDb = -2,
-        makeupGainDb = 4,
+        makeupGainDb = 14,
         narrowSoundstage = false,
     ),
     APARTMENT_NO_BASS(
@@ -98,9 +98,9 @@ enum class SoundProfilePreset(
         lowMidDb = -4,
         dialogueClarityDb = 3,
         trebleSoftenDb = -2,
-        compression = CompressionStrength.HEAVY_SLEEP,
+        compression = CompressionStrength.MEDIUM,
         limiterCeilingDb = -4,
-        makeupGainDb = 3,
+        makeupGainDb = 12,
         narrowSoundstage = true,
     ),
     CUSTOM_DSP(
@@ -113,7 +113,7 @@ enum class SoundProfilePreset(
         trebleSoftenDb = -3,
         compression = CompressionStrength.MEDIUM,
         limiterCeilingDb = -4,
-        makeupGainDb = 3,
+        makeupGainDb = 11,
         narrowSoundstage = false,
     );
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LumaNight Plus, only on GitHub (-Pplus). Android gives the two protected permissions only from a computer (adb). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- For the optional phone remote on TVs, which stays on the home network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android's own Night Light, Extra Dim and the TV maker's picture settings. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Only to list which players are running, so Night Sound can reach them. -->
+    <uses-permission
+        android:name="android.permission.DUMP"
+        tools:ignore="ProtectedPermissions" />
+</manifest>

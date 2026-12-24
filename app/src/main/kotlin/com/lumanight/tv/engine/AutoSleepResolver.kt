@@ -101,20 +101,7 @@ object AutoSleepResolver {
         val dim = timerDim(fade?.fadedIn(fade.fadeFromDimPercent, targetDim) ?: targetDim, driftProgress)
         val warmth = fade?.fadedIn(fade.fadeFromWarmthPercent, targetWarmth) ?: targetWarmth
 
-        val dspEnabled = isFilterActive && settings.nightSoundEnabled
-
-        val audioConfig = ResolvedAudioConfig(
-            dspEnabled = dspEnabled,
-            attachMode = DspAttachMode.fromId(settings.dspAttachModeId),
-            subBassCutDb = settings.subBassCutDb.coerceIn(AppSettings.MIN_SUB_BASS_DB, AppSettings.MAX_SUB_BASS_DB),
-            lowMidDb = settings.lowMidDb.coerceIn(AppSettings.MIN_LOW_MID_DB, AppSettings.MAX_LOW_MID_DB),
-            dialogueClarityDb = settings.dialogueClarityDb.coerceIn(AppSettings.MIN_DIALOGUE_DB, AppSettings.MAX_DIALOGUE_DB),
-            trebleSoftenDb = settings.trebleSoftenDb.coerceIn(AppSettings.MIN_TREBLE_DB, AppSettings.MAX_TREBLE_DB),
-            compression = CompressionStrength.fromId(settings.compressionStrengthId),
-            limiterCeilingDb = settings.limiterCeilingDb.coerceIn(AppSettings.MIN_LIMITER_DB, AppSettings.MAX_LIMITER_DB),
-            makeupGainDb = settings.makeupGainDb.coerceIn(AppSettings.MIN_MAKEUP_DB, AppSettings.MAX_MAKEUP_DB),
-            narrowSoundstage = settings.calmNarrowSoundstage,
-        )
+        val audioConfig = nightSound(settings, enabled = isFilterActive && settings.nightSoundEnabled)
 
         val targetVolumeCapPercent: Int? = when {
             !isFilterActive || !settings.lowerVolumeEnabled -> null
@@ -179,6 +166,20 @@ object AutoSleepResolver {
             audioConfig = audioConfig,
         )
     }
+
+    /** The chosen sound style, whether or not the night has started. */
+    fun nightSound(settings: AppSettings, enabled: Boolean) = ResolvedAudioConfig(
+        dspEnabled = enabled,
+        attachMode = DspAttachMode.fromId(settings.dspAttachModeId),
+        subBassCutDb = settings.subBassCutDb.coerceIn(AppSettings.MIN_SUB_BASS_DB, AppSettings.MAX_SUB_BASS_DB),
+        lowMidDb = settings.lowMidDb.coerceIn(AppSettings.MIN_LOW_MID_DB, AppSettings.MAX_LOW_MID_DB),
+        dialogueClarityDb = settings.dialogueClarityDb.coerceIn(AppSettings.MIN_DIALOGUE_DB, AppSettings.MAX_DIALOGUE_DB),
+        trebleSoftenDb = settings.trebleSoftenDb.coerceIn(AppSettings.MIN_TREBLE_DB, AppSettings.MAX_TREBLE_DB),
+        compression = CompressionStrength.fromId(settings.compressionStrengthId),
+        limiterCeilingDb = settings.limiterCeilingDb.coerceIn(AppSettings.MIN_LIMITER_DB, AppSettings.MAX_LIMITER_DB),
+        makeupGainDb = settings.makeupGainDb.coerceIn(AppSettings.MIN_MAKEUP_DB, AppSettings.MAX_MAKEUP_DB),
+        narrowSoundstage = settings.calmNarrowSoundstage,
+    )
 
     /** The timer starts at the chosen level and only gets darker, so starting it never brightens the room. */
     private fun timerDim(base: Int, driftProgress: Float?): Int = if (driftProgress == null) {

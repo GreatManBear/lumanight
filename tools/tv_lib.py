@@ -27,7 +27,7 @@ def go(text, direction='DOWN', limit=25, skip=0):
 def press(text, direction='DOWN', skip=0):
     go(text, direction, skip=skip); key('CENTER'); time.sleep(.7)
 
-def page(name, order=('Tonight', 'Schedule', 'Picture', 'Sound', 'Phone Remote', 'Help')):
+def page(name, order=('Tonight', 'Schedule', 'Picture', 'Sound', 'Device', 'Phone Remote', 'Help')):
     """Opens a page from the menu and goes to its first control."""
     for _ in range(4):
         key('LEFT')

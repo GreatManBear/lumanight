@@ -5,7 +5,7 @@ from pathlib import Path
 ADB = str(Path(os.environ['LOCALAPPDATA']) / 'Android/Sdk/platform-tools/adb.exe')
 OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
 SERIAL = sys.argv[2] if len(sys.argv) > 2 else 'emulator-5556'
-PKG = 'com.lumanight.tv'
+PKG = os.environ.get('LUMA_PKG', 'com.lumanight.tv')  # com.lumanight.tv.plus for the GitHub edition
 
 def adb(*args, binary=False):
     r = subprocess.run([ADB, '-s', SERIAL, *args], capture_output=True, timeout=30)
@@ -38,7 +38,7 @@ def wait_overlays(n, label):
         time.sleep(.4)
     shot('FAIL'); raise AssertionError(f'{label}: expected {n} overlays, got {overlays()}')
 
-def home_app(): sh(f'am start -n {PKG}/.MainActivity'); time.sleep(2)
+def home_app(): sh(f'am start -n {PKG}/com.lumanight.tv.MainActivity'); time.sleep(2)
 
 def top():
     for _ in range(6): sh('input swipe 540 700 540 2000 120')  # the advanced page is long

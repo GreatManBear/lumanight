@@ -48,6 +48,7 @@ class NightScheduleManager(private val context: Context) {
             context.stopService(Intent(context, NightFilterService::class.java))
             // If Android killed the app earlier, the service isn't there to put the brightness back.
             app.overlayManager.restoreSystemBrightnessIfSaved()
+            app.deepControls?.release()
         }
     }
 

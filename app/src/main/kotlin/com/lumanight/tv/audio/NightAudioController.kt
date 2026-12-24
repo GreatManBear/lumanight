@@ -73,6 +73,14 @@ class NightAudioController(context: Context) {
     @Volatile
     private var lastEffectError: String? = null
 
+    /** While the before/after demo plays, only its own sound may be changed, or "before" would be changed as well. */
+    @Volatile
+    private var demoSession: Int? = null
+
+    /** Players found by the GitHub edition. They work on more devices than the mix of everything. */
+    @Volatile
+    private var foundSessions: Set<Int> = emptySet()
+
     private val _activeSessionCount = MutableStateFlow(0)
     val activeSessionCount: StateFlow<Int> = _activeSessionCount.asStateFlow()
 
@@ -134,41 +142,62 @@ class NightAudioController(context: Context) {
     fun applyResolvedAudioConfig(config: ResolvedAudioConfig, capabilities: TvCapabilities) {
         latestConfig = config
         latestCapabilities = capabilities
+        if (demoSession != null) return
 
         if (!config.dspEnabled || !capabilities.supportsAnyDspEngine) {
             releaseAllEffects()
             return
         }
 
-        val useGlobalSession0 = when (config.attachMode) {
-            DspAttachMode.GLOBAL_MIX -> capabilities.supportsGlobalSession0Dsp
-            DspAttachMode.AUTO -> capabilities.supportsGlobalSession0Dsp
-            DspAttachMode.PER_APP -> false
-        }
-
-        if (useGlobalSession0) {
+        if (usesGlobalMix(config, capabilities)) {
             // Ensure no per-app effects overlap with session 0
             releaseSessionsMatching { it != 0 }
             attachOrUpdateSession(sessionId = 0, config = config, capabilities = capabilities)
         } else {
             // Ensure session 0 does not overlap with per-app sessions
             releaseSessionsMatching { it == 0 }
-            trackedSessions.forEach { sessionId ->
+            val wanted = trackedSessions + foundSessions
+            releaseSessionsMatching { it !in wanted }
+            wanted.forEach { sessionId ->
                 attachOrUpdateSession(sessionId = sessionId, config = config, capabilities = capabilities)
             }
         }
         updateAttachedSessionCount()
     }
 
+    private fun usesGlobalMix(config: ResolvedAudioConfig, capabilities: TvCapabilities): Boolean =
+        capabilities.supportsGlobalSession0Dsp && foundSessions.isEmpty() && config.attachMode != DspAttachMode.PER_APP
+
+    /** Takes effect with the next [applyResolvedAudioConfig]. */
+    fun setFoundSessions(sessions: Set<Int>) {
+        foundSessions = sessions
+    }
+
+    fun beginDemo(sessionId: Int) {
+        releaseAllEffects()
+        demoSession = sessionId
+    }
+
+    /** Null plays the demo untouched. */
+    fun setDemoEffect(config: ResolvedAudioConfig?) {
+        val session = demoSession ?: return
+        if (config == null) releaseSingleSession(session) else attachOrUpdateSession(session, config, latestCapabilities)
+    }
+
+    fun endDemo() {
+        val session = demoSession ?: return
+        releaseSingleSession(session)
+        demoSession = null
+        latestConfig?.let { applyResolvedAudioConfig(it, latestCapabilities) }
+    }
+
     fun onAudioSessionOpened(sessionId: Int) {
         if (sessionId <= 0) return
         trackedSessions.add(sessionId)
         val config = latestConfig ?: return
-        if (!config.dspEnabled) return
+        if (!config.dspEnabled || demoSession != null) return
 
-        val useGlobal = config.attachMode == DspAttachMode.GLOBAL_MIX ||
-            (config.attachMode == DspAttachMode.AUTO && latestCapabilities.supportsGlobalSession0Dsp)
-        if (!useGlobal) {
+        if (!usesGlobalMix(config, latestCapabilities)) {
             attachOrUpdateSession(sessionId, config, latestCapabilities)
             updateAttachedSessionCount()
         }
@@ -279,7 +308,8 @@ class NightAudioController(context: Context) {
         }
 
         bundle.loudnessEnhancer?.let { le ->
-            val gainMb = (config.makeupGainDb * 100).coerceIn(0, 800)
+            // Nothing here holds the bangs back, so the voices can't be lifted as far as with the full effect.
+            val gainMb = (config.makeupGainDb * 50).coerceIn(0, 500)
             le.setTargetGain(gainMb)
             le.enabled = gainMb > 0
         }
@@ -306,7 +336,8 @@ class NightAudioController(context: Context) {
 
     /**
      * Bass, voices and highs are leveled separately, so an explosion no longer pulls the voices down with it.
-     * Only voices get the makeup gain.
+     * The threshold sits near quiet film speech: speech is lifted by the makeup gain, and whatever is louder than
+     * that is held back more the louder it gets. Bass and highs get no lift.
      */
     private fun buildMbc(config: ResolvedAudioConfig): DynamicsProcessing.Mbc {
         val active = config.compression != CompressionStrength.OFF
@@ -314,12 +345,12 @@ class NightAudioController(context: Context) {
         val threshold = config.compression.thresholdDb
         fun band(edgeHz: Float, attackMs: Float, releaseMs: Float, ratio: Float, threshold: Float, gainDb: Float) =
             DynamicsProcessing.MbcBand(
-                active, edgeHz, attackMs, releaseMs, ratio, threshold, 8f, -70f, 1.0f, 0f, if (active) gainDb else 0f,
+                active, edgeHz, attackMs, releaseMs, ratio, threshold, 10f, -62f, 1.5f, 0f, if (active) gainDb else 0f,
             )
         return DynamicsProcessing.Mbc(true, active, MBC_BANDS).apply {
-            setBand(0, band(200f, 12f, 260f, ratio, threshold - 2f, 0f))
-            setBand(1, band(VOICE_EDGE_HZ, 5f, 160f, 1f + (ratio - 1f) * 0.6f, threshold, config.makeupGainDb.toFloat()))
-            setBand(2, band(TOP_EDGE_HZ, 2f, 110f, ratio, threshold - 2f, 0f))
+            setBand(0, band(200f, 6f, 320f, ratio * 1.5f, threshold + 6f, 0f))
+            setBand(1, band(VOICE_EDGE_HZ, 3f, 220f, ratio, threshold, config.makeupGainDb.toFloat()))
+            setBand(2, band(TOP_EDGE_HZ, 2f, 140f, ratio, threshold, config.makeupGainDb / 3f))
         }
     }
 

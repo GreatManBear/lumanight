@@ -218,15 +218,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setPhoneAutoMode(mode: AutoMode) {
         viewModelScope.launch {
-            val current = settingsRepository.settingsFlow.first()
-            val showingNow = app.evaluateNow(current).effectiveEnabled && overlayManager.hasOverlayPermission()
             when (mode) {
-                AutoMode.OFF -> {
-                    settingsRepository.setScheduleEnabled(false)
-                    settingsRepository.setDarkRoomEnabled(false)
-                    // Keep whatever is on screen now instead of reviving an old manual on/off state.
-                    settingsRepository.setFilterEnabled(showingNow)
-                }
+                AutoMode.OFF -> app.setAutomatic(false)
                 AutoMode.DARK_ROOM -> settingsRepository.setDarkRoomEnabled(true)
                 AutoMode.HOURS, AutoMode.SUNSET -> {
                     settingsRepository.setUseSolarSchedule(mode == AutoMode.SUNSET)
@@ -390,6 +383,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (isTv) app.chooseAutoLevel(level) else settingsRepository.setLevels(level.dimPercent, level.warmthPercent, turnOn = true)
     }
 
+    fun setExtraDim(enabled: Boolean) {
+        viewModelScope.launch {
+            if (enabled && !overlayManager.hasOverlayPermission()) return@launch requestOverlayPermissionFlow()
+            app.setExtraDim(enabled)
+        }
+    }
+
     /** The app shows both halves itself meanwhile, so the real filter steps aside. */
     fun setComparing(comparing: Boolean) {
         if (overlayManager.isPaused == comparing) return
@@ -461,7 +461,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             settingsRepository.setSleepNoiseLevelPercent(percent)
             syncCurrentSettings()
-            if (isTv) app.previewSound()
+            app.previewSound()
         }
     }
 

@@ -303,6 +303,13 @@ object ScheduleCalculator {
         )
     }
 
+    /** From when to when the night runs that is going on, or else the next one. Null when none is planned. */
+    fun shownNight(now: ZonedDateTime, settings: AppSettings): Pair<ZonedDateTime, ZonedDateTime>? {
+        if (!settings.scheduleEnabled) return null
+        val nights = nightsAround(now, settings).filter { it.enabled }
+        return (nights.lastOrNull { it.covers(now) } ?: nights.firstOrNull { it.start.isAfter(now) })?.let { it.start to it.end }
+    }
+
     /** The first morning after a sleep timer ran out. From then on its extra dimming is no longer wanted. */
     fun morningAfterTimer(settings: AppSettings, zone: ZoneId): ZonedDateTime {
         val ended = Instant.ofEpochMilli(settings.driftStartEpochMillis + settings.driftDurationMinutes * MILLIS_PER_MINUTE)

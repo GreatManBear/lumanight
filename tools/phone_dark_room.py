@@ -9,7 +9,7 @@ sh('logcat -b crash -c'); light(300)
 try:
     fresh()
     tap('Dark room'); time.sleep(2); wait_overlays(0, 'bright room: filter waits')
-    top(); shot('34-dark-room-waiting'); note_has('Turns on when the room is dark', 'notification says it waits')
+    top(); shot('34-dark-room-waiting')
     light(1); time.sleep(3); assert overlays() == 0, 'switched too fast'; print('PASS short darkness ignored')
     time.sleep(4); wait_overlays(1, 'dark room: filter turns on')
     light(300); time.sleep(3); wait_overlays(0, 'bright again: filter turns off')

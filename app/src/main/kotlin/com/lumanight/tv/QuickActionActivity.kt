@@ -58,6 +58,14 @@ class QuickActionActivity : Activity() {
                     Toast.makeText(app, "Sleep timer: $QUICK_TIMER_MINUTES minutes", Toast.LENGTH_SHORT).show()
                 }
 
+                ACTION_QUICK_AUTO -> {
+                    val turnOn = !app.settingsRepository.settingsFlow.first().isAutomatic
+                    app.setAutomatic(turnOn)
+                    Toast.makeText(app, if (turnOn) "Automatic is on" else "Automatic is off", Toast.LENGTH_SHORT).show()
+                }
+
+                ACTION_QUICK_EXTRA_DIM -> app.setExtraDim(!app.settingsRepository.settingsFlow.first().extraDimEnabled)
+
                 else -> {
                     val updated = app.settingsRepository.settingsFlow.first()
                     val targetEnabled = !app.evaluateNow(updated).effectiveEnabled
@@ -92,7 +100,9 @@ class QuickActionActivity : Activity() {
         const val ACTION_QUICK_TOGGLE = "com.lumanight.tv.action.QUICK_TOGGLE"
         const val ACTION_QUICK_CURTAIN = "com.lumanight.tv.action.QUICK_CURTAIN"
         const val ACTION_QUICK_TIMER = "com.lumanight.tv.action.QUICK_TIMER"
-        private const val QUICK_TIMER_MINUTES = 30
+        const val ACTION_QUICK_AUTO = "com.lumanight.tv.action.QUICK_AUTO"
+        const val ACTION_QUICK_EXTRA_DIM = "com.lumanight.tv.action.QUICK_EXTRA_DIM"
+        const val QUICK_TIMER_MINUTES = 30
         const val ACTION_QUICK_CYCLE_PRESET = "com.lumanight.tv.action.QUICK_CYCLE_PRESET"
     }
 }

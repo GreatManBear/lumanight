@@ -10,6 +10,7 @@ import android.service.quicksettings.TileService
 import com.lumanight.tv.LumaNightApplication
 import com.lumanight.tv.MainActivity
 import com.lumanight.tv.QuickActionActivity
+import com.lumanight.tv.model.AppSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -53,6 +54,44 @@ class FilterTileService : TileService() {
     }
 
     private fun openApp() = openAndCollapse(Intent(this, MainActivity::class.java))
+}
+
+/** A tile for one of the phone's switches. */
+abstract class SwitchTileService : TileService() {
+
+    protected val app: LumaNightApplication get() = applicationContext as LumaNightApplication
+
+    abstract fun isOn(settings: AppSettings): Boolean
+    abstract suspend fun turn(on: Boolean)
+
+    override fun onStartListening() {
+        super.onStartListening()
+        app.appScope.launch { render() }
+    }
+
+    override fun onClick() {
+        super.onClick()
+        if (!Settings.canDrawOverlays(this)) return openAndCollapse(Intent(this, MainActivity::class.java))
+        app.appScope.launch {
+            turn(!isOn(app.settingsRepository.settingsFlow.first()))
+            render()
+        }
+    }
+
+    private suspend fun render() {
+        val on = isOn(app.settingsRepository.settingsFlow.first())
+        qsTile?.apply { state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE }?.updateTile()
+    }
+}
+
+class AutomaticTileService : SwitchTileService() {
+    override fun isOn(settings: AppSettings) = settings.isAutomatic
+    override suspend fun turn(on: Boolean) = app.setAutomatic(on)
+}
+
+class ExtraDimTileService : SwitchTileService() {
+    override fun isOn(settings: AppSettings) = settings.extraDimEnabled && app.evaluateNow(settings).effectiveEnabled
+    override suspend fun turn(on: Boolean) = app.setExtraDim(on)
 }
 
 /** Quick Settings tile that goes straight to the black screen from any app. */

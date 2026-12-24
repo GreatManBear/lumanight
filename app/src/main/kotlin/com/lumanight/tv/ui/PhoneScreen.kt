@@ -24,8 +24,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
@@ -33,15 +37,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -57,8 +65,7 @@ import com.lumanight.tv.model.SavedLook
 import com.lumanight.tv.model.SavedLooks
 import com.lumanight.tv.model.ScheduleRepeat
 import com.lumanight.tv.model.SleepNoiseMode
-import com.lumanight.tv.scheduler.formatTimeOfDay
-import com.lumanight.tv.scheduler.formatWhen
+import com.lumanight.tv.scheduler.phoneStatus
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.format.TextStyle
@@ -90,7 +97,9 @@ data class PhoneActions(
     val onPickedNightChange: (DayOfWeek, NightPlan) -> Unit = { _, _ -> },
     val onWakeFadeChange: (Int) -> Unit = {},
     val onFadeInChange: (Int) -> Unit = {},
-    val onAdvancedChange: (Boolean) -> Unit = {},
+    val onExtraDimChange: (Boolean) -> Unit = {},
+    /** Null where the home screen can't be asked to add a widget. */
+    val onAddWidget: (() -> Unit)? = null,
     val onSaveLook: (String) -> Unit = {},
     val onRemoveLook: (String) -> Unit = {},
     val onBrightnessSyncChange: (Boolean) -> Unit = {},
@@ -108,7 +117,18 @@ data class PhoneActions(
     val onDismissStatus: () -> Unit = {},
 )
 
-enum class PhoneTile { FILTER, BLACK_SCREEN }
+enum class PhoneTile(val button: String) {
+    FILTER("Filter"),
+    AUTOMATIC("Automatic"),
+    EXTRA_DIM("Extra dim"),
+    BLACK_SCREEN("Black screen"),
+}
+
+private enum class PhoneTab(val label: String, val icon: Int) {
+    TONIGHT("Tonight", R.drawable.ic_night_tile),
+    SLEEP("Sleep", R.drawable.ic_sleep),
+    SETTINGS("Settings", R.drawable.ic_tune),
+}
 
 /** Who decides when the filter is on. Only one can be active. */
 enum class AutoMode(val label: String) {
@@ -136,88 +156,73 @@ private val timerEndings = listOf(
 
 @Composable
 fun PhoneScreen(uiState: MainUiState, actions: PhoneActions) {
-    val more = uiState.settings.advancedMode
+    var tab by rememberSaveable { mutableStateOf(PhoneTab.TONIGHT) }
     var namingLook by rememberSaveable { mutableStateOf(false) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var comparing by rememberSaveable { mutableStateOf(false) }
-    val scroll = rememberScrollState()
 
     LifecycleStartEffect(comparing) {
         actions.onComparingChange(comparing)
         onStopOrDispose { actions.onComparingChange(false) }
     }
-    LaunchedEffect(more) { if (!more) actions.onSoundDemo(null) }
+    LaunchedEffect(tab) { if (tab != PhoneTab.SLEEP) actions.onSoundDemo(null) }
     if (comparing) {
         PhoneCompare(uiState, actions, onDone = { comparing = false })
         return
     }
+    BackHandler(enabled = tab != PhoneTab.TONIGHT) { tab = PhoneTab.TONIGHT }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            // Outside the scroll, so content never slides under the clock.
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        // Tablets and phones on their side have room for two columns.
-        val wide = maxWidth >= 680.dp
-        Column(
-            modifier = Modifier
-                .verticalScroll(scroll)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                .widthIn(max = if (wide) 1000.dp else 560.dp)
-                .fillMaxWidth()
-                .padding(horizontal = if (wide) 24.dp else 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-            )
-            if (!uiState.capabilities.hasOverlayPermission) PermissionCard(actions)
-
-            if (wide) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CardColumn(Modifier.weight(1f)) {
-                        FilterCard(uiState, actions, onCompare = { comparing = true })
-                        BlackScreenCard(actions)
-                        if (more) {
-                            LooksCard(uiState.settings, actions, onSave = { namingLook = true })
-                            TilesCard(actions)
-                        }
-                    }
-                    CardColumn(Modifier.weight(1f)) {
-                        AutomaticCard(uiState, actions)
-                        TimerCard(uiState, actions)
-                        if (more) {
-                            NightSoundCard(uiState, actions)
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // Every tab opens at its top.
+        key(tab) {
+            TabPage(tab.takeIf { it != PhoneTab.TONIGHT }?.label ?: stringResource(R.string.app_name), Modifier.weight(1f)) { wide ->
+                if (!uiState.capabilities.hasOverlayPermission) PermissionCard(actions)
+                when (tab) {
+                    PhoneTab.TONIGHT -> Cards(
+                        wide,
+                        { FilterCard(uiState, actions, onCompare = { comparing = true }, onSaveLook = { namingLook = true }) },
+                        { AutomaticCard(uiState, actions) },
+                    )
+                    PhoneTab.SLEEP -> Cards(
+                        wide,
+                        {
+                            TimerCard(uiState, actions)
                             SleepSoundCard(uiState.settings, actions)
+                        },
+                        {
+                            BlackScreenCard(uiState.settings, actions)
+                            NightSoundCard(uiState, actions)
+                        },
+                    )
+                    PhoneTab.SETTINGS -> Cards(
+                        wide,
+                        {
+                            ShortcutsCard(actions)
+                            LooksCard(uiState.settings, actions)
                             ScreenCard(uiState, actions)
+                        },
+                        {
                             Edition.PhoneDeviceCard()
-                        }
-                    }
-                }
-            } else {
-                FilterCard(uiState, actions, onCompare = { comparing = true })
-                AutomaticCard(uiState, actions)
-                TimerCard(uiState, actions)
-                BlackScreenCard(actions)
-                if (more) {
-                    LooksCard(uiState.settings, actions, onSave = { namingLook = true })
-                    NightSoundCard(uiState, actions)
-                    SleepSoundCard(uiState.settings, actions)
-                    ScreenCard(uiState, actions)
-                    Edition.PhoneDeviceCard()
-                    TilesCard(actions)
+                            BatteryCard(actions)
+                            AboutCard(onPrivacy = { showPrivacy = true })
+                        },
+                    )
                 }
             }
-
-            if (!more) HiddenButOn(uiState)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { actions.onAdvancedChange(!more) }) { Text(if (more) "Fewer settings" else "More settings") }
-                TextButton(onClick = { showPrivacy = true }) { Text("Privacy") }
+        }
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+            PhoneTab.entries.forEach { item ->
+                NavigationBarItem(
+                    selected = tab == item,
+                    onClick = { tab = item },
+                    icon = { Icon(painterResource(item.icon), contentDescription = null) },
+                    label = { Text(item.label) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                )
             }
         }
     }
@@ -235,12 +240,51 @@ fun PhoneScreen(uiState: MainUiState, actions: PhoneActions) {
 }
 
 @Composable
+private fun TabPage(title: String, modifier: Modifier, content: @Composable ColumnScope.(wide: Boolean) -> Unit) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            // Outside the scroll, so content never slides under the clock.
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        // Tablets and phones on their side have room for two columns.
+        val wide = maxWidth >= 680.dp
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .widthIn(max = if (wide) 1000.dp else 560.dp)
+                .fillMaxWidth()
+                .padding(horizontal = if (wide) 24.dp else 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(4.dp).semantics { heading() })
+            content(wide)
+        }
+    }
+}
+
+/** Two groups of cards: next to each other when there is room, else one after the other. */
+@Composable
+private fun Cards(wide: Boolean, first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    if (wide) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CardColumn(Modifier.weight(1f)) { first() }
+            CardColumn(Modifier.weight(1f)) { second() }
+        }
+    } else {
+        first()
+        second()
+    }
+}
+
+@Composable
 private fun CardColumn(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) =
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FilterCard(uiState: MainUiState, actions: PhoneActions, onCompare: () -> Unit) {
+private fun FilterCard(uiState: MainUiState, actions: PhoneActions, onCompare: () -> Unit, onSaveLook: () -> Unit) {
     val settings = uiState.settings
     val allowed = uiState.capabilities.hasOverlayPermission
     val isOn = uiState.resolvedState.isFilterActive && allowed
@@ -249,7 +293,7 @@ private fun FilterCard(uiState: MainUiState, actions: PhoneActions, onCompare: (
     PhoneCard {
         SwitchRow(
             title = "Night filter",
-            subtitle = filterStatus(uiState, isOn),
+            subtitle = phoneStatus(LocalContext.current, settings, uiState.scheduleEvaluation, isOn, uiState.now),
             checked = isOn,
             onChange = { actions.onToggleFilter() },
             prominent = true,
@@ -277,28 +321,16 @@ private fun FilterCard(uiState: MainUiState, actions: PhoneActions, onCompare: (
         PercentSlider("Dim", settings.dimPercent, 0, AppSettings.MAX_DIM_PERCENT, allowed, actions.onDimChange)
         PercentSlider("Warmth", settings.warmthPercent, 0, AppSettings.MAX_WARMTH_PERCENT, allowed, actions.onWarmthChange)
         if (settings.isAutomatic && !isOn) Caption("You'll see changes the next time the filter turns on.")
-        TextButton(onClick = onCompare) { Text("Compare before and after") }
-    }
-}
-
-@Composable
-private fun filterStatus(uiState: MainUiState, isOn: Boolean): String {
-    val settings = uiState.settings
-    val evaluation = uiState.scheduleEvaluation
-    val next = evaluation.nextTransition?.let { formatWhen(LocalContext.current, it, uiState.now) }
-    return when {
-        isOn -> {
-            val end = evaluation.nextTransition?.takeIf { settings.scheduleEnabled && !evaluation.isOverridden }
-            if (end != null) "On until ${formatTime(end.hour * 60 + end.minute)}" else "On"
+        SwitchRow(
+            title = "Extra dim",
+            subtitle = "Much darker for now. Ends when the filter goes off.",
+            checked = isOn && settings.extraDimEnabled,
+            onChange = actions.onExtraDimChange,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onCompare) { Text("Compare") }
+            TextButton(onClick = onSaveLook, enabled = settings.savedLooks.size < SavedLooks.MAX_COUNT) { Text("Save this look") }
         }
-        settings.darkRoomEnabled ->
-            if (evaluation.isOverridden) "Off until the room has been bright" else "Turns on when the room is dark"
-        settings.scheduleEnabled -> when {
-            next == null -> "No nights are picked"
-            evaluation.isOverridden -> "Off for now. Back $next"
-            else -> "Turns on $next"
-        }
-        else -> "A softer, warmer screen in every app"
     }
 }
 
@@ -323,21 +355,19 @@ private fun AutomaticDetails(uiState: MainUiState, mode: AutoMode, actions: Phon
     val settings = uiState.settings
     when (mode) {
         AutoMode.OFF -> Caption("Pick when the filter turns on by itself.")
-        AutoMode.HOURS -> ScheduleHours(settings, actions)
+        AutoMode.HOURS -> {
+            NightChart(settings, uiState.now, showTimes = false)
+            ScheduleHours(settings, actions)
+        }
         AutoMode.SUNSET -> {
-            val times = uiState.effectiveBoundaries
-            Caption(
-                "Today about ${formatTime(times.nightStartMinutes)} to ${formatTime(times.dayStartMinutes)}. " +
-                    "Worked out from your time zone, not your location.",
-            )
+            NightChart(settings, uiState.now, showTimes = true)
+            Caption("Sunset to sunrise, worked out from your time zone, not your location.")
         }
         AutoMode.DARK_ROOM -> Caption("On when the room gets dark, off when it's bright again.")
     }
     if (settings.scheduleEnabled) {
+        MenuRow("Fade in", AppSettings.FADE_DURATION_OPTIONS, settings.fadeDurationMinutes, ::minutesOrOff, actions.onFadeInChange)
         MenuRow("Gentle wake-up", AppSettings.WAKE_FADE_OPTIONS, settings.wakeFadeMinutes, ::minutesOrOff, actions.onWakeFadeChange)
-        if (settings.advancedMode) {
-            MenuRow("Fade in", AppSettings.FADE_DURATION_OPTIONS, settings.fadeDurationMinutes, ::minutesOrOff, actions.onFadeInChange)
-        }
     }
 }
 
@@ -442,50 +472,38 @@ private fun TimerCard(uiState: MainUiState, actions: PhoneActions) {
                 text = { action -> timerEndings.firstOrNull { it.first == action }?.second ?: "Black and pause" },
                 onSelect = actions.onTimerEndChange,
             )
-            if (settings.advancedMode || settings.autoVolumeDriftEnabled) {
-                SwitchRow("Lower the volume too", null, settings.autoVolumeDriftEnabled, actions.onTimerLowersVolumeChange)
-            }
+            SwitchRow("Lower the volume too", null, settings.autoVolumeDriftEnabled, actions.onTimerLowersVolumeChange)
         }
     }
 }
 
 @Composable
-private fun BlackScreenCard(actions: PhoneActions) = PhoneCard {
+private fun BlackScreenCard(settings: AppSettings, actions: PhoneActions) = PhoneCard {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         CardTitle("Black screen", "Sound keeps playing. Double-tap to come back.", Modifier.weight(1f))
         FilledTonalButton(onClick = actions.onEngageCurtain) { Text("Go black") }
     }
-}
-
-/** Settings that are only under "More settings" shouldn't work in secret. */
-@Composable
-private fun HiddenButOn(uiState: MainUiState) {
-    val hidden = listOfNotNull(
-        "night sound".takeIf { uiState.settings.nightSoundEnabled },
-        "sleep sound".takeIf { uiState.settings.autoAmbientBedEnabled },
-        "lower screen brightness".takeIf {
-            uiState.settings.systemBrightnessSyncEnabled && uiState.capabilities.hasWriteSettingsPermission
-        },
-    )
-    if (hidden.isNotEmpty()) Caption("Also in use: ${hidden.joinToString(" and ")}.", Modifier.padding(horizontal = 4.dp))
+    SwitchRow("Show a faint clock", null, settings.darkClockOnCurtain, actions.onClockChange)
 }
 
 @Composable
-private fun LooksCard(settings: AppSettings, actions: PhoneActions, onSave: () -> Unit) = PhoneCard {
-    CardTitle("Your looks", "Save the dim and warmth you have now")
-    settings.savedLooks.forEach { look ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(look.name, style = MaterialTheme.typography.bodyLarge)
-                Caption("${look.dimPercent}% dim, ${look.warmthPercent}% warm")
+private fun LooksCard(settings: AppSettings, actions: PhoneActions) {
+    if (settings.savedLooks.isEmpty()) return
+    PhoneCard {
+        CardTitle("Your looks")
+        settings.savedLooks.forEach { look ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(look.name, style = MaterialTheme.typography.bodyLarge)
+                    Caption("${look.dimPercent}% dim, ${look.warmthPercent}% warm")
+                }
+                TextButton(
+                    onClick = { actions.onRemoveLook(look.name) },
+                    modifier = Modifier.semantics { contentDescription = "Remove ${look.name}" },
+                ) { Text("Remove") }
             }
-            TextButton(
-                onClick = { actions.onRemoveLook(look.name) },
-                modifier = Modifier.semantics { contentDescription = "Remove ${look.name}" },
-            ) { Text("Remove") }
         }
     }
-    FilledTonalButton(onClick = onSave, enabled = settings.savedLooks.size < SavedLooks.MAX_COUNT) { Text("Save this look") }
 }
 
 @Composable
@@ -544,8 +562,8 @@ private fun PhoneCompare(uiState: MainUiState, actions: PhoneActions, onDone: ()
 @Composable
 private fun SleepSoundCard(settings: AppSettings, actions: PhoneActions) = PhoneCard {
     val sound = if (settings.autoAmbientBedEnabled) SleepNoiseMode.fromId(settings.sleepNoiseModeId) else SleepNoiseMode.OFF
-    CardTitle("Sleep sound", "Plays quietly while the filter is on")
-    MenuRow("Sound", SleepNoiseMode.entries, sound, SleepNoiseMode::label, actions.onNoiseChange)
+    CardTitle("Sleep sound", "Plays quietly while the filter is on. Tap one to hear it.")
+    Segments(SleepNoiseMode.entries, sound, SleepNoiseMode::label, actions.onNoiseChange, perRow = 3)
     if (sound != SleepNoiseMode.OFF) {
         PercentSlider(
             "Sound level",
@@ -576,32 +594,43 @@ private fun ScreenCard(uiState: MainUiState, actions: PhoneActions) = PhoneCard 
             actions.onBrightnessPercentChange,
         )
     }
-    SwitchRow(
-        title = "Clock on the black screen",
-        subtitle = "Faint, and moves slowly",
-        checked = uiState.settings.darkClockOnCurtain,
-        onChange = actions.onClockChange,
-    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TilesCard(actions: PhoneActions) {
-    actions.onAddTile?.let { addTile ->
-        PhoneCard {
-            CardTitle("Quick Settings", "Swipe down in any app and tap once")
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                FilledTonalButton(onClick = { addTile(PhoneTile.FILTER) }) { Text("Add filter") }
-                FilledTonalButton(onClick = { addTile(PhoneTile.BLACK_SCREEN) }) { Text("Add black screen") }
+private fun ShortcutsCard(actions: PhoneActions) {
+    if (actions.onAddWidget == null && actions.onAddTile == null) return
+    PhoneCard {
+        actions.onAddWidget?.let { addWidget ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                CardTitle("Home screen widget", "Every switch in one place. Resize it to show more or less.", Modifier.weight(1f))
+                FilledTonalButton(onClick = addWidget) { Text("Add widget") }
             }
         }
+        actions.onAddTile?.let { addTile ->
+            CardTitle("Quick Settings", "Swipe down in any app and tap once. Add:")
+            Segments(PhoneTile.entries, null, PhoneTile::button, addTile, isChoice = false, perRow = 2)
+        }
     }
-    PhoneCard {
-        CardTitle("Filter turns itself off?", "Set battery use to Unrestricted in the app's settings")
-        FilledTonalButton(onClick = actions.onOpenBatterySettings) { Text("Open app settings") }
+}
+
+@Composable
+private fun BatteryCard(actions: PhoneActions) = PhoneCard {
+    CardTitle("Filter turns itself off?", "Set battery use to Unrestricted in the app's settings")
+    FilledTonalButton(onClick = actions.onOpenBatterySettings) { Text("Open app settings") }
+}
+
+@Composable
+private fun AboutCard(onPrivacy: () -> Unit) {
+    val context = LocalContext.current
+    val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Caption("${stringResource(R.string.app_name)} ${version.orEmpty()}")
+        TextButton(onClick = onPrivacy) { Text("Privacy") }
     }
 }
 
@@ -619,7 +648,7 @@ private fun StatusMessage(message: String?, onDismiss: () -> Unit) {
         onDismiss()
     }
     Box(
-        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
+        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Snackbar(
@@ -685,6 +714,3 @@ private fun PrivacyDialog(onClose: () -> Unit) = AlertDialog(
     text = { Text(stringResource(R.string.privacy_policy_text), modifier = Modifier.verticalScroll(rememberScrollState())) },
     confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
 )
-
-@Composable
-private fun formatTime(minutesOfDay: Int): String = formatTimeOfDay(LocalContext.current, minutesOfDay)

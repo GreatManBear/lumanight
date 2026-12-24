@@ -180,4 +180,17 @@ class AutoSleepResolverTest {
         assertEquals(AutoLevel.GENTLE, phone.chosenLevel)
         assertEquals(null, phone.copy(dimPercent = 11).chosenLevel)
     }
+
+    @Test
+    fun extraDim_isMuchDarkerButStillEndsWithTheWakeUp() {
+        val plain = resolveOn(AppSettings())
+        val extra = resolveOn(AppSettings(extraDimEnabled = true))
+        assertEquals(plain.dimPercent + AppSettings.EXTRA_DIM_PERCENT, extra.dimPercent)
+        assertEquals(plain.warmthPercent, extra.warmthPercent)
+        val darkest = AppSettings(autoModeEnabled = false, dimPercent = 100)
+        assertEquals(resolveOn(darkest).dimPercent, resolveOn(darkest.copy(extraDimEnabled = true)).dimPercent)
+        val night = AppSettings(scheduleEnabled = true, wakeFadeMinutes = 30, extraDimEnabled = true)
+        assertTrue(resolveAt(night, 6, 59).dimPercent <= 3)
+        assertFalse(resolveAt(night, 13, 0).isFilterActive)
+    }
 }

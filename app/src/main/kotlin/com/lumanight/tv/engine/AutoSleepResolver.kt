@@ -98,7 +98,8 @@ object AutoSleepResolver {
         }
         val fade = scheduleEvaluation.takeIf { settings.isAutomatic && isFilterActive }
         // The timer's extra dimming comes before the wake-up, so the wake-up really ends at nothing.
-        val dim = timerDim(fade?.fadedIn(fade.fadeFromDimPercent, targetDim) ?: targetDim, driftProgress)
+        val extraDim = if (settings.extraDimEnabled) AppSettings.EXTRA_DIM_PERCENT else 0
+        val dim = timerDim(fade?.fadedIn(fade.fadeFromDimPercent, targetDim) ?: targetDim, driftProgress) + extraDim
         val warmth = fade?.fadedIn(fade.fadeFromWarmthPercent, targetWarmth) ?: targetWarmth
 
         val audioConfig = nightSound(settings, enabled = isFilterActive && settings.nightSoundEnabled)

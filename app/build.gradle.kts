@@ -25,9 +25,9 @@ android {
     applicationId = "com.lumanight.tv"
     minSdk = 28
     targetSdk = 36
-    versionCode = if (tvOnly) 14 else 13
+    versionCode = if (tvOnly) 16 else 15
     manifestPlaceholders["requiresTv"] = tvOnly
-    versionName = "1.6.0"
+    versionName = "1.7.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 

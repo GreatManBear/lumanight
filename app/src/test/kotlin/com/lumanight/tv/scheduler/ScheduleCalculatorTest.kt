@@ -101,4 +101,16 @@ class ScheduleCalculatorTest {
         assertEquals(LocalDate.of(2026, 11, 18), morningTrigger.toLocalDate())
         assertEquals(LocalTime.of(7, 0, 0), morningTrigger.toLocalTime())
     }
+
+    @Test
+    fun shownNight_isTheOneGoingOnOrElseTheNextOne() {
+        val settings = AppSettings(
+            scheduleEnabled = true, eveningStageEnabled = false, nightStartMinutes = 22 * 60, dayStartMinutes = 7 * 60,
+        )
+        fun night(now: ZonedDateTime) = ScheduleCalculator.shownNight(now, settings)!!
+        assertEquals(at(22, 0) to at(7, 0).plusDays(1), night(at(13, 0)))
+        assertEquals(at(22, 0) to at(7, 0).plusDays(1), night(at(23, 0)))
+        assertEquals(at(22, 0).minusDays(1) to at(7, 0), night(at(3, 0)))
+        assertEquals(null, ScheduleCalculator.shownNight(at(13, 0), settings.copy(scheduleEnabled = false)))
+    }
 }

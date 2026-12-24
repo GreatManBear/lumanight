@@ -196,12 +196,13 @@ internal fun <T> Segments(
     label: (T) -> String,
     onSelect: (T) -> Unit,
     isChoice: Boolean = true,
+    perRow: Int = options.size,
 ) {
     val textSize = LocalDensity.current.fontScale
     val perRow = when {
-        options.size > 3 && textSize > 1.15f -> 2
-        options.size == 3 && textSize > 1.5f -> 1
-        else -> options.size
+        perRow > 3 && textSize > 1.15f -> 2
+        perRow == 3 && textSize > 1.5f -> if (options.size == 3) 1 else 2
+        else -> perRow
     }
     Column(
         modifier = if (isChoice) Modifier.selectableGroup() else Modifier,

@@ -4,7 +4,7 @@ import re, time
 from phone_lib import *
 
 sh('logcat -b crash -c')
-sh(f'pm clear {PKG}'); sh(f'appops set {PKG} SYSTEM_ALERT_WINDOW default'); sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
+sh(f'pm clear {PKG}'); sh(f'appops set {PKG} SYSTEM_ALERT_WINDOW default')
 home_app(); shot('01-first-run')
 tap('Set up'); shot('02-disclosure'); assert find('Continue'), 'disclosure missing'
 tap('Continue'); shot('03-system-permission'); print('PASS disclosure opens system settings')
@@ -16,7 +16,7 @@ tap('Strong'); shot('05-strong')
 sh('input keyevent HOME'); time.sleep(1); wait_overlays(1, 'filter stays over launcher'); shot('06-launcher')
 sh('am start -a android.settings.SETTINGS'); time.sleep(2)
 sh('input tap 540 900'); time.sleep(1.5); shot('07-tap-through')
-home_app()
+home_app(); tab('Sleep')
 tap('Go black'); wait_overlays(2, 'black screen on'); shot('08-black')
 sh('input tap 540 1200'); time.sleep(1); wait_overlays(2, 'single tap keeps it black')
 sh('input tap 540 1200; input tap 540 1200'); wait_overlays(1, 'double tap dismisses')

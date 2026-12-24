@@ -1,4 +1,4 @@
-"""1.3.0 features: fewer/more settings, weekly schedule, gentle wake-up, saved looks.
+"""1.3.0 features: weekly schedule, gentle wake-up, saved looks.
 Usage: python phone_schedule.py <screenshot-dir> <serial> [looks|week|wake]   (every part when left out)"""
 import re, time
 
@@ -26,27 +26,22 @@ sh('logcat -b crash -c')
 
 def looks():
     fresh()
-    shot('40-simple')
-    # The first screen hides the extras, More settings shows them and is remembered
-    [sh('input swipe 540 1900 540 300 200') for _ in range(2)]; time.sleep(1); shot('41-simple-bottom')
-    absent('Sleep sound', 'extras are hidden at first'); wait_text('Privacy', 'privacy policy is always there')
-    top(); tap('More settings')
-    sh(f'am force-stop {PKG}'); home_app()
+    tab('Settings'); absent('Your looks', 'no empty list of looks'); tab('Tonight')
     tap('Save this look', 10); shot('42-name'); sh('input text Movie'); time.sleep(.5); tap('Save', 0)
-    wait_text('Remove', 'look saved'); shot('43-looks')
-    top(); wait_text('Movie', 'saved look appears with the others')
+    tab('Settings'); wait_text('Remove', 'look saved'); shot('43-looks')
+    tab('Tonight'); wait_text('Movie', 'saved look appears with the others')
     tap('Strong'); wait_overlays(1, 'look turns filter on'); tap('Movie'); wait_text('5%', 'saved look brings its levels back')
     tap('Night filter'); wait_overlays(0, 'off')
+    tab('Settings'); tap('Remove'); time.sleep(.5); absent('Remove', 'look removed'); tab('Tonight'); absent('Movie', 'and gone from the filter')
 
 def week():
-    fresh(); tap('More settings')
+    fresh()
     tap('Hours'); nights('Week + weekend'); shot('44-week')
     sh('input swipe 540 1700 540 1000 600'); time.sleep(1); wait_text('Fri and Sat', 'weekend hours shown')
     nights('Pick nights'); shot('45-pick')
     tap_desc('Friday, start [^"]*'); shot('46-time-picker'); assert find('OK') or find('Cancel'), 'time picker did not open'; print('PASS time picker opens'); sh('input keyevent BACK'); time.sleep(.6)
     for day in ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'): tap_desc(day)
     shot('47-none'); top(); wait_text('No nights are picked', 'says when no night is picked'); wait_overlays(0, 'no night, no filter')
-    note_has('No nights picked', 'notification says so too')
     tap('Night filter'); wait_overlays(1, 'main switch still works without nights')
     tap('Night filter'); wait_overlays(0, 'and off again')
     tap_desc(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][(int(sh('date +%u')) + 2) % 7])
@@ -54,7 +49,7 @@ def week():
     status = re.search(r'text="(Turns on \w+day at [^"]+)"', xml); status or shot('FAIL'); assert status, 'day missing in status'; print('PASS', status[1])
 
 def wake():
-    fresh(); tap('More settings'); tap('Hours'); tap('Gentle wake-up'); tap('30 min'); shot('48-wake'); wait_text('30 min', 'wake-up length chosen')
+    fresh(); tap('Hours'); tap('Gentle wake-up'); tap('30 min'); shot('48-wake'); wait_text('30 min', 'wake-up length chosen')
     # Narrow and large text
     sh('settings put system font_scale 1.5'); time.sleep(2); top(); shot('49-large-top'); nights('Pick nights'); shot('50-large-pick')
     sh('settings put system font_scale 1.0')

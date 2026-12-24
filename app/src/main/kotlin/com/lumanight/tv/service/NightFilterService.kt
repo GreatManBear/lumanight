@@ -31,6 +31,7 @@ import com.lumanight.tv.scheduler.ManualOverride
 import com.lumanight.tv.scheduler.ScheduleCalculator
 import com.lumanight.tv.scheduler.SchedulePhase
 import com.lumanight.tv.scheduler.formatWhen
+import com.lumanight.tv.widget.NightWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -56,6 +57,7 @@ class NightFilterService : Service() {
     private var observationJob: Job? = null
     private var lastAppliedVolumeTargetPercent: Int? = null
     private var isStopping: Boolean = false
+    private var lastStartId = 0
     private var shownContent = NotificationContent("Starting")
     private var settleJob: Job? = null
     private var warnedTimerEnd = 0L
@@ -88,6 +90,7 @@ class NightFilterService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         isStopping = false
+        lastStartId = startId
         promoteToForeground()
 
         when (intent?.action) {
@@ -204,6 +207,9 @@ class NightFilterService : Service() {
             nowEpochMillis = nowEpochMillis,
         )
 
+        // Extra dim is for now, never a surprise on the next evening.
+        if (settings.extraDimEnabled && !resolved.isFilterActive) app.settingsRepository.setExtraDim(false)
+
         // A preview clears itself, so an idle service must not cut it short.
         val preview = app.preview.value
         val layer = app.deepControls?.apply(resolved, paused = app.overlayManager.isPaused)?.let { (dim, warmth) ->
@@ -289,10 +295,12 @@ class NightFilterService : Service() {
             !app.overlayManager.isCurtainActiveOrRequested()
         ) {
             isStopping = true
-            stopSelf()
+            // Only if no newer start is on its way: Android crashes an app whose service ends before answering one.
+            stopSelf(lastStartId)
             return
         }
 
+        NightWidget.refresh(this)
         val curtainOn = app.overlayManager.isCurtainActiveFlow.value
         val timerLeft = resolved.driftRemainingMinutes?.takeIf { it > 0 && resolved.isFilterActive }
         warnBeforeTimerEnds(settings, timerLeft)

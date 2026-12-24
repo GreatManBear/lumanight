@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Everything the widget can show. NightWidget hides what doesn't fit; the picker shows it like this. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:clipToOutline="true"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <TextView
+        android:id="@+id/widget_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:paddingBottom="6dp"
+        android:textColor="#FFA6A7AC"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/widget_filter"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/widget_filter_icon"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/widget_circle_on"
+                android:importantForAccessibility="no"
+                android:padding="10dp"
+                android:src="@drawable/ic_night_tile"
+                android:tint="#FF231A0C" />
+
+            <TextView
+                android:id="@+id/widget_filter_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingTop="3dp"
+                android:text="@string/widget_filter"
+                android:textColor="#FFEFEBE4"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_auto"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/widget_auto_icon"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/widget_circle_off"
+                android:importantForAccessibility="no"
+                android:padding="10dp"
+                android:src="@drawable/ic_auto"
+                android:tint="#FFEFEBE4" />
+
+            <TextView
+                android:id="@+id/widget_auto_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingTop="3dp"
+                android:text="@string/tile_auto_label"
+                android:textColor="#FFEFEBE4"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_extra"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/widget_extra_icon"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/widget_circle_off"
+                android:importantForAccessibility="no"
+                android:padding="10dp"
+                android:src="@drawable/ic_extra_dim"
+                android:tint="#FFEFEBE4" />
+
+            <TextView
+                android:id="@+id/widget_extra_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingTop="3dp"
+                android:text="@string/tile_extra_dim_label"
+                android:textColor="#FFEFEBE4"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_black"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/widget_black_icon"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/widget_circle_off"
+                android:importantForAccessibility="no"
+                android:padding="10dp"
+                android:src="@drawable/ic_black_tile"
+                android:tint="#FFEFEBE4" />
+
+            <TextView
+                android:id="@+id/widget_black_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingTop="3dp"
+                android:text="@string/widget_black"
+                android:textColor="#FFEFEBE4"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_levels"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/widget_gentle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_pill_off"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/level_gentle"
+            android:textColor="#FFEFEBE4"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/widget_medium"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_pill_off"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/level_medium"
+            android:textColor="#FFEFEBE4"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/widget_strong"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_pill_off"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/level_strong"
+            android:textColor="#FFEFEBE4"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/widget_timer"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_pill_off"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/widget_timer"
+            android:textColor="#FFEFEBE4"
+            android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

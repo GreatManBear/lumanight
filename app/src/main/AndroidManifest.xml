@@ -17,7 +17,6 @@
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
@@ -69,6 +68,8 @@
                 <action android:name="com.lumanight.tv.action.QUICK_CURTAIN" />
                 <action android:name="com.lumanight.tv.action.QUICK_CYCLE_PRESET" />
                 <action android:name="com.lumanight.tv.action.QUICK_TIMER" />
+                <action android:name="com.lumanight.tv.action.QUICK_AUTO" />
+                <action android:name="com.lumanight.tv.action.QUICK_EXTRA_DIM" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
@@ -110,6 +111,41 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".service.AutomaticTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_auto"
+            android:label="@string/tile_auto_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".service.ExtraDimTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_extra_dim"
+            android:label="@string/tile_extra_dim_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Home screen widget. TVs have no place for widgets and ignore it. -->
+        <receiver
+            android:name=".widget.NightWidget"
+            android:exported="false"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/night_widget_info" />
+        </receiver>
 
         <service
             android:name=".service.NightFilterService"

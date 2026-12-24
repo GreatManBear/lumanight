@@ -49,3 +49,28 @@ fun nightStatus(
         else -> "On now. Ends $next"
     }
 }
+
+/** The same for a phone, where the filter is also switched by hand or by the light in the room. */
+fun phoneStatus(
+    context: Context,
+    settings: AppSettings,
+    evaluation: ScheduleEvaluation,
+    isOn: Boolean,
+    now: ZonedDateTime = ZonedDateTime.now(),
+): String {
+    val next = evaluation.nextTransition?.let { formatWhen(context, it, now) }
+    return when {
+        isOn -> {
+            val end = evaluation.nextTransition?.takeIf { settings.scheduleEnabled && !evaluation.isOverridden }
+            if (end != null) "On until ${formatTimeOfDay(context, end.hour * 60 + end.minute)}" else "On"
+        }
+        settings.darkRoomEnabled ->
+            if (evaluation.isOverridden) "Off until the room has been bright" else "Turns on when the room is dark"
+        settings.scheduleEnabled -> when {
+            next == null -> "No nights are picked"
+            evaluation.isOverridden -> "Off for now. Back $next"
+            else -> "Turns on $next"
+        }
+        else -> "A softer, warmer screen in every app"
+    }
+}

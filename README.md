@@ -21,19 +21,21 @@ If the test page says the app isn't available, try again later: access can take 
 
 - **Auto Night Light on TV:** dims and warms the picture a little every night, in three strengths. Changes made by day are only previewed.
 - **Compare:** a split screen shows the picture with and without the filter.
-- **Night filter on phones and tablets:** Gentle, Medium or Strong, by hand, at set hours, from sunset to sunrise or when the room gets dark.
+- **Night filter on phones and tablets:** Gentle, Medium or Strong, by hand, at set hours, from sunset to sunrise or when the room gets dark. Extra dim makes a bright page much darker for the moment.
+- **Widget and tiles on phones:** switch the filter, automatic mode, extra dim and the black screen from the home screen or Quick Settings.
+- **No notifications:** LumaNight never asks to send them.
 - **Schedule:** the same hours every night, different hours per night, or sunset to sunrise without using your location.
 - **Sleep timer:** slowly gets darker and quieter, then shows a black screen and can pause what's playing.
 - **Night Sound:** softens loud bangs and brings voices forward, with a short demo to hear the difference.
 - **Black screen:** hides the picture while the sound keeps playing.
-- **Sleep sounds on TV:** rain, ocean, fireplace or a deep hum.
+- **Sleep sounds:** rain, ocean, fireplace or a deep hum.
 - **Phone Remote on TV:** change the settings from a phone's browser on your home network. It is off by default and needs the code shown on the TV.
 
 ![Compare: the picture without and with the filter](docs/tv-compare.png)
 
-| Phone | Phone Remote |
-|---|---|
-| <img src="docs/phone-home.png" width="220" alt="LumaNight on a phone"> | <img src="docs/tv-phone-remote.png" width="520" alt="The Phone Remote page on a TV"> |
+| Phone | Widget | Phone Remote |
+|---|---|---|
+| <img src="docs/phone-home.png" width="220" alt="LumaNight on a phone"> | <img src="docs/phone-widget.png" width="220" alt="The LumaNight widget on a home screen"> | <img src="docs/tv-phone-remote.png" width="520" alt="The Phone Remote page on a TV"> |
 
 LumaNight draws a layer over the picture. It can't lower the TV's own backlight (LumaNight Plus can on some TVs, see below), and some protected video may not be affected.
 
@@ -47,7 +49,9 @@ It adds a **Device** page that changes the device's own settings, as far as the 
 - Android's own Night Light and Extra Dim, instead of a layer over the picture
 - Night Sound in players that normally can't be reached
 
-The original values are saved first and put back in the morning, or when you choose Undo. What is available differs per brand, and many TVs keep their picture settings closed. So far Plus has only been tested on emulators, so please [report](https://github.com/GreatManBear/lumanight/issues) how it works on your TV.
+The original values are saved first and put back in the morning, or when you choose Undo. What is available differs per brand, and many TVs keep their picture settings closed. Plus runs on a Hisense Android TV, but that TV keeps its backlight closed to apps, so the backlight control has only been tested on emulators. Please [report](https://github.com/GreatManBear/lumanight/issues) how it works on your TV.
+
+Download the APK from [Releases](https://github.com/GreatManBear/lumanight/releases/latest).
 
 To unlock the page once, turn on USB or network debugging on the device, connect with adb and run:
 
@@ -81,6 +85,7 @@ Code is in `app/src/main/kotlin/com/lumanight/tv`:
 | `ui` | TV and phone screens |
 | `engine` | what the night light should do right now |
 | `scheduler` | nights, hours and sunset |
+| `widget` | the home screen widget on phones |
 | `remote` | the small web server behind Phone Remote |
 
 The Phone Remote page and the Internet permission are in `app/src/tvOnly`, so the phone version has neither. LumaNight Plus is in `app/src/plus`. `tools` has the scripts that test the app on emulators.

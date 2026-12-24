@@ -24,7 +24,7 @@ try:
     for p in ('WRITE_SECURE_SETTINGS', 'DUMP'): sh(f'pm revoke {PKG} android.permission.{p}')
     fresh(); time.sleep(1)
     if TV: page('Device'); time.sleep(.5)
-    else: tap('More settings'); [sh('input swipe 540 1900 540 700 200') for _ in range(4)]; time.sleep(1)
+    else: tab('Settings'); sh('input swipe 540 1900 540 700 200'); time.sleep(1)
     shot('95-locked'); assert 'pm grant' in screen(), 'no command shown'; print('PASS shows the command while locked')
     sh(f'for p in WRITE_SECURE_SETTINGS DUMP; do pm grant {PKG} android.permission.$p; done'); time.sleep(3); shot('96-unlocked')
     assert 'pm grant' not in screen(), 'did not unlock'; print('PASS unlocks by itself')
@@ -37,7 +37,7 @@ try:
         assert (get('picture_backlight'), get('picture_contrast')) != ('80', '50'), 'nothing edited'; print('PASS picture edited', get('picture_backlight'), get('picture_contrast'))
         press('Undo My Picture'); until('picture_backlight', lambda v: v == '80', 'undone'); until('picture_contrast', lambda v: v == '50', 'undone')
     else:
-        tap('Lower the backlight at night'); top(); tap('Night filter')
+        tap('Lower the backlight at night'); tab('Tonight'); tap('Night filter')
         until('picture_backlight', lambda v: v == '48', 'backlight goes to 60% of normal')
         sh(f'am kill {PKG}; am crash {PKG}'); time.sleep(3); home_app(); time.sleep(1); print('after a crash:', get('picture_backlight'))
         top(); tap('Night filter'); time.sleep(1)

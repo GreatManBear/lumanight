@@ -9,13 +9,13 @@ def on(): return overlays() >= 1
 
 def volume(): return re.search(r'volume is (\d+)', sh('cmd media_session volume --stream 3 --get')).group(1)
 zone = sh('getprop persist.sys.timezone').strip(); vol = volume()
-sh('logcat -b crash -c'); sh(f'appops set {PKG} SYSTEM_ALERT_WINDOW allow'); sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
+sh('logcat -b crash -c'); sh(f'appops set {PKG} SYSTEM_ALERT_WINDOW allow')
 try:
     fresh()
     if not on(): tap('Night filter')
     wait_overlays(1, 'filter on'); shot('10-covers-nav-bar')
-    tap('30 min'); wait_text('Stop timer', 'timer starts'); shot('11-timer')
-    top(); tap('Night filter'); wait_overlays(0, 'switch off also ends timer')
+    tab('Sleep'); tap('30 min'); wait_text('Stop timer', 'timer starts'); shot('11-timer')
+    tab('Tonight'); tap('Night filter'); wait_overlays(0, 'switch off also ends timer')
     # Schedule: at night it is on, by day it waits. The main switch overrides it without cancelling it.
     hour = int(sh('date +%H'))
     tap('Hours'); wait_text('Nights', 'hours shown'); shot('12-schedule')
@@ -40,7 +40,7 @@ try:
     wait_overlays(0, 'off again')
     assert volume() == vol, f'media volume changed {vol} -> {volume()}'
     print('PASS media volume untouched at', vol)
-    top(); tap('More settings'); sh('input swipe 540 1900 540 300 200'); time.sleep(.8); shot('13-more')
+    tab('Settings'); shot('13-settings'); tab('Tonight')
     sh('settings put system font_scale 1.5'); time.sleep(2); top(); shot('14-large-text')
     sh('settings put system font_scale 1.0')
     sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(2); shot('15-landscape')

@@ -5,6 +5,10 @@ import java.time.DayOfWeek
 /** Everything that is saved between nights. */
 data class AppSettings(
     val filterEnabled: Boolean = false,
+    /** Darker for the moment, on top of the chosen level. Ends when the filter goes off. */
+    val extraDimEnabled: Boolean = false,
+    /** The filter was off before extra dim, so it goes off again with it. */
+    val extraDimTurnedFilterOn: Boolean = false,
     /** The person's own level. A TV that follows [autoLevelId] doesn't use it. */
     val dimPercent: Int = AutoLevel.GENTLE.dimPercent,
     val warmthPercent: Int = AutoLevel.GENTLE.warmthPercent,
@@ -16,6 +20,8 @@ data class AppSettings(
 
     // Turn on whenever the room is dark (needs a light sensor). Used instead of the schedule, never with it.
     val darkRoomEnabled: Boolean = false,
+    /** The last automatic mode was the dark room, so the widget and the tile bring that one back. */
+    val lastAutoWasDarkRoom: Boolean = false,
 
     val eveningStageEnabled: Boolean = true,
     val eveningStartMinutes: Int = DEFAULT_EVENING_START_MINUTES,
@@ -129,6 +135,7 @@ data class AppSettings(
         const val MAX_DIM_PERCENT = 80
         /** How much darker the sleep timer makes the picture by the time it ends. */
         const val TIMER_EXTRA_DIM_PERCENT = 12
+        const val EXTRA_DIM_PERCENT = 25
         const val MAX_WARMTH_PERCENT = 100
         const val MIN_SOLAR_OFFSET_MINUTES = -60
         const val MAX_SOLAR_OFFSET_MINUTES = 60

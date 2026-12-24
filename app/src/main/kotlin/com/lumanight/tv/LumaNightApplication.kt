@@ -71,6 +71,7 @@ class LumaNightApplication : Application() {
      */
     suspend fun setFilterByHand(turnOn: Boolean) {
         val settings = settingsRepository.settingsFlow.first()
+        if (!turnOn && settings.extraDimEnabled) settingsRepository.setExtraDim(false)
         if (settings.isAutomatic) {
             settingsRepository.setManualOverride(
                 ScheduleCalculator.manualOverride(
@@ -85,6 +86,39 @@ class LumaNightApplication : Application() {
             settingsRepository.setFilterEnabled(turnOn)
         }
         scheduleManager.syncRuntimeState(settingsRepository.settingsFlow.first())
+    }
+
+    /** Much darker right now, for a bright page in a dark room. Switches the filter on when it is off. */
+    suspend fun setExtraDim(turnOn: Boolean) {
+        val settings = settingsRepository.settingsFlow.first()
+        val wasOn = evaluateNow(settings).effectiveEnabled
+        if (turnOn) {
+            if (!wasOn) setFilterByHand(true)
+            settingsRepository.setExtraDim(true, turnedFilterOn = !wasOn)
+        } else {
+            settingsRepository.setExtraDim(false)
+            // Not if the schedule has taken over in the meantime, or a sleep timer still needs the filter.
+            val wouldBeOnAnyway = evaluateNow(settings.copy(filterEnabled = false, overrideUntilEpochMillis = 0L)).effectiveEnabled
+            if (settings.extraDimTurnedFilterOn && !wouldBeOnAnyway && settings.driftStartEpochMillis == 0L) setFilterByHand(false)
+        }
+        settingsChanged()
+    }
+
+    /**
+     * Automatic on or off with one tap, from the widget or its tile. "On" brings back the mode used last: hours or
+     * sunset, or the dark room. "Off" keeps what is on screen now.
+     */
+    suspend fun setAutomatic(enabled: Boolean) {
+        val settings = settingsRepository.settingsFlow.first()
+        if (enabled) {
+            if (settings.lastAutoWasDarkRoom) settingsRepository.setDarkRoomEnabled(true) else settingsRepository.setScheduleEnabled(true)
+        } else {
+            val showingNow = evaluateNow(settings).effectiveEnabled && overlayManager.hasOverlayPermission()
+            settingsRepository.setScheduleEnabled(false)
+            settingsRepository.setDarkRoomEnabled(false)
+            settingsRepository.setFilterEnabled(showingNow)
+        }
+        settingsChanged()
     }
 
     /** The one button on a TV: every night by itself, or not at all. */
@@ -115,7 +149,7 @@ class LumaNightApplication : Application() {
             // A newer preview of the same kind takes over without a flash in between.
             if (replaced != null && replaced != kind) endPreview(replaced)
             val settings = settingsRepository.settingsFlow.first()
-            if (evaluateNow(settings).effectiveEnabled || !overlayManager.hasOverlayPermission()) {
+            if (evaluateNow(settings).effectiveEnabled || kind == Preview.PICTURE && !overlayManager.hasOverlayPermission()) {
                 endPreview(kind)
                 return@launch
             }
@@ -152,7 +186,7 @@ class LumaNightApplication : Application() {
     suspend fun chooseSleepSound(mode: SleepNoiseMode) {
         settingsRepository.setSleepNoiseMode(mode)
         settingsChanged()
-        if (isTvDevice()) previewSound()
+        previewSound()
     }
 
     /** Black picture, sound keeps playing. False if Android doesn't allow it yet. */

@@ -24,7 +24,7 @@ def tap(text, scrolls=5):
         p = find(text)
         if p:
             sh(f'input tap {p[0]} {p[1]}'); time.sleep(1.2); return
-        sh('input swipe 540 1700 540 1000 250'); time.sleep(.6)
+        sh('input swipe 540 1500 540 800 250'); time.sleep(.6)
     raise AssertionError(f'not found: {text}')
 
 def overlays():
@@ -41,7 +41,7 @@ def wait_overlays(n, label):
 def home_app(): sh(f'am start -n {PKG}/com.lumanight.tv.MainActivity'); time.sleep(2)
 
 def top():
-    for _ in range(6): sh('input swipe 540 700 540 2000 120')  # the advanced page is long
+    for _ in range(6): sh('input swipe 540 700 540 2000 120')
     time.sleep(.5)
 
 def wait_text(text, label, tries=12):
@@ -50,14 +50,15 @@ def wait_text(text, label, tries=12):
         time.sleep(.4)
     shot('FAIL'); raise AssertionError(f'{label}: "{text}" not on screen')
 
-def note_has(text, label):
-    for _ in range(12):
-        if text in sh('dumpsys notification --noredact'): print('PASS', label, flush=True); return
-        time.sleep(.5)
-    raise AssertionError(f'{label}: "{text}" not in notification')
+def tab(name): tap(name, 0)  # Tonight, Sleep or Settings, always at its top
+
+def no_prompt(label):
+    """Nothing may ever ask for a permission on its own."""
+    focus = sh('dumpsys activity activities | grep -E "ResumedActivity|mCurrentFocus"')
+    assert 'permission' not in focus.lower(), f'{label}: {focus}'; print('PASS', label, flush=True)
 
 def allow():
-    sh(f'appops set {PKG} SYSTEM_ALERT_WINDOW allow'); sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
+    sh(f'appops set {PKG} SYSTEM_ALERT_WINDOW allow')
 
 def fresh():
     """Wipes only this app's data on the emulator, so every run starts from first-install defaults."""

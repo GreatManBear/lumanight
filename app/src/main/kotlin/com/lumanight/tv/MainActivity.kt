@@ -1,9 +1,8 @@
 package com.lumanight.tv
 
-import android.Manifest
 import android.app.StatusBarManager
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -12,16 +11,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lumanight.tv.capabilities.isTvDevice
+import com.lumanight.tv.service.AutomaticTileService
 import com.lumanight.tv.service.BlackScreenTileService
+import com.lumanight.tv.service.ExtraDimTileService
 import com.lumanight.tv.service.FilterTileService
-import com.lumanight.tv.ui.AutoMode
 import com.lumanight.tv.ui.LumaNightTvScreen
 import com.lumanight.tv.ui.MainUiState
 import com.lumanight.tv.ui.MainViewModel
@@ -31,16 +29,11 @@ import com.lumanight.tv.ui.PhoneTheme
 import com.lumanight.tv.ui.PhoneTile
 import com.lumanight.tv.ui.TvActions
 import com.lumanight.tv.ui.theme.LumaNightTvTheme
+import com.lumanight.tv.widget.NightWidget
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
-
-    private val notificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { _ ->
-        viewModel.refreshDiagnosticsAndSync()
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,24 +57,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun tvActions() = TvActions(
-        onAutoNightChange = { enabled ->
-            if (enabled) ensureNotificationPermissionIfNeeded()
-            viewModel.setAutoNight(enabled)
-        },
-        onToggleNow = {
-            ensureNotificationPermissionIfNeeded()
-            viewModel.toggleMasterFilter()
-        },
+        onAutoNightChange = viewModel::setAutoNight,
+        onToggleNow = viewModel::toggleMasterFilter,
         onComparingChange = viewModel::setComparing,
-        onBlackScreen = {
-            ensureNotificationPermissionIfNeeded()
-            viewModel.engageSleepCurtain()
-        },
+        onBlackScreen = viewModel::engageSleepCurtain,
         onAutoLevelChange = viewModel::selectAutoLevel,
-        onStartTimer = { minutes ->
-            ensureNotificationPermissionIfNeeded()
-            viewModel.startSleepDrift(minutes)
-        },
+        onStartTimer = viewModel::startSleepDrift,
         onExtendTimer = viewModel::extendSleepTimer,
         onCancelTimer = viewModel::cancelSleepDrift,
         onTimerEndChange = viewModel::setDriftEndAction,
@@ -128,14 +109,8 @@ class MainActivity : ComponentActivity() {
     )
 
     private fun phoneActions(uiState: MainUiState) = PhoneActions(
-        onToggleFilter = {
-            ensureNotificationPermissionIfNeeded()
-            viewModel.toggleMasterFilter()
-        },
-        onEngageCurtain = {
-            ensureNotificationPermissionIfNeeded()
-            viewModel.engageSleepCurtain()
-        },
+        onToggleFilter = viewModel::toggleMasterFilter,
+        onEngageCurtain = viewModel::engageSleepCurtain,
         onComparingChange = viewModel::setComparing,
         onNightSoundChange = viewModel::setAutoNightSoundEnabled,
         onSoundDemo = viewModel::playSoundDemo,
@@ -144,18 +119,12 @@ class MainActivity : ComponentActivity() {
         onApplyLook = viewModel::applyLook,
         onDimChange = viewModel::setDimPercent,
         onWarmthChange = viewModel::setWarmthPercent,
-        onStartTimer = { minutes ->
-            ensureNotificationPermissionIfNeeded()
-            viewModel.startSleepDrift(minutes)
-        },
+        onStartTimer = viewModel::startSleepDrift,
         onCancelTimer = viewModel::cancelSleepDrift,
         onTimerEndChange = viewModel::setDriftEndAction,
         onTimerLowersVolumeChange = viewModel::setAutoVolumeDriftEnabled,
         onExtendTimer = viewModel::extendSleepTimer,
-        onAutoModeChange = { mode ->
-            if (mode != AutoMode.OFF) ensureNotificationPermissionIfNeeded()
-            viewModel.setPhoneAutoMode(mode)
-        },
+        onAutoModeChange = viewModel::setPhoneAutoMode,
         onStartTimeChange = { viewModel.adjustNightStartMinutes(it - uiState.settings.nightStartMinutes) },
         onEndTimeChange = { viewModel.adjustDayStartMinutes(it - uiState.settings.dayStartMinutes) },
         onRepeatChange = viewModel::setScheduleRepeat,
@@ -163,7 +132,8 @@ class MainActivity : ComponentActivity() {
         onPickedNightChange = viewModel::setPickedNight,
         onWakeFadeChange = viewModel::setWakeFadeMinutes,
         onFadeInChange = viewModel::selectFadeDuration,
-        onAdvancedChange = viewModel::setAdvancedMode,
+        onExtraDimChange = viewModel::setExtraDim,
+        onAddWidget = widgets()?.let { manager -> { manager.requestPinAppWidget(ComponentName(this, NightWidget::class.java), null, null) } },
         onSaveLook = viewModel::saveLook,
         onRemoveLook = viewModel::removeLook,
         onBrightnessSyncChange = { viewModel.toggleSystemBrightnessSync(this, it) },
@@ -180,14 +150,18 @@ class MainActivity : ComponentActivity() {
         onDismissStatus = viewModel::clearStatusBanner,
     )
 
+    private fun widgets() = AppWidgetManager.getInstance(this)?.takeIf { it.isRequestPinAppWidgetSupported }
+
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun requestQuickSettingsTile(tile: PhoneTile) {
-        val isFilter = tile == PhoneTile.FILTER
+        val (service, label, icon) = when (tile) {
+            PhoneTile.FILTER -> Triple(FilterTileService::class.java, R.string.tile_label, R.drawable.ic_night_tile)
+            PhoneTile.AUTOMATIC -> Triple(AutomaticTileService::class.java, R.string.tile_auto_label, R.drawable.ic_auto)
+            PhoneTile.EXTRA_DIM -> Triple(ExtraDimTileService::class.java, R.string.tile_extra_dim_label, R.drawable.ic_extra_dim)
+            PhoneTile.BLACK_SCREEN -> Triple(BlackScreenTileService::class.java, R.string.tile_black_label, R.drawable.ic_black_tile)
+        }
         getSystemService(StatusBarManager::class.java)?.requestAddTileService(
-            ComponentName(this, if (isFilter) FilterTileService::class.java else BlackScreenTileService::class.java),
-            getString(if (isFilter) R.string.tile_label else R.string.tile_black_label),
-            Icon.createWithResource(this, if (isFilter) R.drawable.ic_night_tile else R.drawable.ic_black_tile),
-            mainExecutor,
+            ComponentName(this, service), getString(label), Icon.createWithResource(this, icon), mainExecutor,
         ) { }
     }
 
@@ -199,17 +173,5 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshDiagnosticsAndSync(forceReprobeDsp = false)
-    }
-
-    private fun ensureNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
     }
 }

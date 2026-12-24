@@ -105,6 +105,9 @@ class SettingsRepository(private val context: Context) {
         AppSettings(
             isHandheld = defaults.isHandheld,
             filterEnabled = prefs[Keys.FILTER_ENABLED] ?: false,
+            extraDimEnabled = prefs[Keys.EXTRA_DIM_ENABLED] ?: false,
+            extraDimTurnedFilterOn = prefs[Keys.EXTRA_DIM_TURNED_FILTER_ON] ?: false,
+            lastAutoWasDarkRoom = prefs[Keys.LAST_AUTO_WAS_DARK_ROOM] ?: false,
             dimPercent = (prefs[Keys.DIM_PERCENT] ?: defaults.dimPercent)
                 .coerceIn(0, AppSettings.MAX_DIM_PERCENT),
             warmthPercent = (prefs[Keys.WARMTH_PERCENT] ?: defaults.warmthPercent)
@@ -279,7 +282,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setDarkRoomEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.DARK_ROOM_ENABLED] = enabled
-            if (enabled) prefs[Keys.SCHEDULE_ENABLED] = false
+            if (enabled) {
+                prefs[Keys.SCHEDULE_ENABLED] = false
+                prefs[Keys.LAST_AUTO_WAS_DARK_ROOM] = true
+            }
             clearOverride(prefs)
         }
     }
@@ -298,11 +304,19 @@ class SettingsRepository(private val context: Context) {
         prefs[Keys.OVERRIDE_UNTIL_EPOCH_MILLIS] = 0L
     }
 
+    suspend fun setExtraDim(enabled: Boolean, turnedFilterOn: Boolean = false) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.EXTRA_DIM_ENABLED] = enabled
+            prefs[Keys.EXTRA_DIM_TURNED_FILTER_ON] = enabled && turnedFilterOn
+        }
+    }
+
     suspend fun setFilterEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.FILTER_ENABLED] = enabled
             if (!enabled) {
                 endTimer(prefs)
+                prefs[Keys.EXTRA_DIM_ENABLED] = false
             }
         }
     }
@@ -410,7 +424,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setScheduleEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.SCHEDULE_ENABLED] = enabled
-            if (enabled) prefs[Keys.DARK_ROOM_ENABLED] = false
+            if (enabled) {
+                prefs[Keys.DARK_ROOM_ENABLED] = false
+                prefs[Keys.LAST_AUTO_WAS_DARK_ROOM] = false
+            }
             clearOverride(prefs)
             if (!enabled) {
                 prefs[Keys.LAST_AUTO_PHASE_APPLIED] = ""
@@ -542,6 +559,9 @@ class SettingsRepository(private val context: Context) {
         val PHONE_REMOTE_ENABLED = booleanPreferencesKey("phone_remote_enabled")
         val PHONE_REMOTE_CODE = stringPreferencesKey("phone_remote_code")
         val FILTER_ENABLED = booleanPreferencesKey("filter_enabled")
+        val EXTRA_DIM_ENABLED = booleanPreferencesKey("extra_dim_enabled")
+        val EXTRA_DIM_TURNED_FILTER_ON = booleanPreferencesKey("extra_dim_turned_filter_on")
+        val LAST_AUTO_WAS_DARK_ROOM = booleanPreferencesKey("last_auto_was_dark_room")
         val DIM_PERCENT = intPreferencesKey("dim_percent")
         val WARMTH_PERCENT = intPreferencesKey("warmth_percent")
         val SCHEDULE_ENABLED = booleanPreferencesKey("schedule_enabled")

@@ -8,8 +8,8 @@ def b(): return tuple(sh('settings get system ' + k).strip() for k in ('screen_b
 sh('settings put system screen_brightness_mode 1; settings put system screen_brightness 150')
 fresh(); sh(f'appops set {PKG} WRITE_SETTINGS allow'); sh('input keyevent HOME'); time.sleep(1); home_app()
 before = b(); print('before', before)
-tap('More settings'); tap('Lower screen brightness too', 10); shot('switch')
-top(); tap('Night filter'); time.sleep(1); during = b(); print('filter on', during)
+tab('Settings'); tap('Lower screen brightness too', 10); shot('switch')
+tab('Tonight'); tap('Night filter'); time.sleep(1); during = b(); print('filter on', during)
 # A change the user makes while the filter is on must stay (the service refreshes every 20 s).
 sh('settings put system screen_brightness 90'); time.sleep(23); kept = b()[0]; print('user change after 23 s', kept)
 tap('Night filter'); time.sleep(1.5); after = b(); print('filter off', after)

@@ -56,6 +56,8 @@ class LumaNightApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         if (isTvDevice()) PhoneRemote.follow(this)
+        // In case the app was ended before it could put the TV's own setting back.
+        deepControls?.endTurnOff()
     }
 
     /** What the filter should be doing right now: main switch, schedule, dark room and manual overrides combined. */

@@ -14,4 +14,13 @@ interface DeepControls {
     fun findSoundSessions(): Set<Int>
 
     fun release()
+
+    /** Whether this is a TV that [startTurnOff] can put in standby. */
+    val canTurnOff: Boolean
+
+    /** Asks the TV to go to standby soon. Always followed by [endTurnOff]. False if it can't. */
+    fun startTurnOff(): Boolean
+
+    /** Puts the TV's own setting back, whether or not it went to standby. */
+    fun endTurnOff()
 }

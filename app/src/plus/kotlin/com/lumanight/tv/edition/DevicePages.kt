@@ -112,6 +112,9 @@ internal fun DevicePageTv() {
     if (state.canFindSound) {
         TvToggleRow("Night Sound in More Apps", FIND_SOUND_TEXT, state.findSound, { follow { controls.setFindSound(it) } })
     }
+    if (controls.canTurnOff) {
+        TvSectionCard { TvCardText("Turn Off TV", "LumaNight can switch this TV off after the sleep timer. Pick it on Tonight, under \"When it ends\".") }
+    }
     missing(state)?.let { TvSectionCard { TvCardText("Not on This TV", it) } }
 }
 

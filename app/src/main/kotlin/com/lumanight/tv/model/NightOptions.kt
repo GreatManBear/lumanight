@@ -169,6 +169,13 @@ enum class DriftEndAction(
         id = "curtain_and_pause",
         label = "Black Screen & Pause",
         subtitle = "Turns the screen black and pauses playback",
+    ),
+
+    /** Only offered where [com.lumanight.tv.edition.DeepControls.canTurnOff] is true. */
+    TURN_OFF_TV(
+        id = "turn_off_tv",
+        label = "Turn Off TV",
+        subtitle = "Pauses playback and puts the TV in standby",
     );
 
     companion object {

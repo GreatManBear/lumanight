@@ -134,6 +134,22 @@ class AutoSleepResolverTest {
     }
 
     @Test
+    fun turnOffAtTheEnd_pausesOnceAndNeverEarly() {
+        val start = 10_000_000L
+        val settings = AppSettings(
+            driftDurationMinutes = 30, driftStartEpochMillis = start, driftEndActionId = DriftEndAction.TURN_OFF_TV.id,
+        )
+        assertFalse(resolveOn(settings, now = start + 29 * 60_000L).shouldTurnOff)
+        val done = resolveOn(settings, now = start + 30 * 60_000L)
+        assertTrue(done.shouldTurnOff)
+        assertTrue(done.shouldTriggerMediaPause)
+        assertFalse(done.shouldEngageSleepCurtain)
+        assertFalse(resolveOn(settings.copy(driftCompletedHandled = true), now = start + 31 * 60_000L).shouldTurnOff)
+        val other = settings.copy(driftEndActionId = DriftEndAction.CURTAIN_AND_PAUSE.id)
+        assertFalse(resolveOn(other, now = start + 30 * 60_000L).shouldTurnOff)
+    }
+
+    @Test
     fun driftEndAction_sleepCurtainAndPause_triggersBothWhenComplete() {
         val startMillis = 20_000_000L
         val settings = AppSettings(

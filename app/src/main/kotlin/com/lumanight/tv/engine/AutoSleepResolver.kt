@@ -36,6 +36,7 @@ data class ResolvedNightState(
     val targetVolumeCapPercent: Int?,
     val shouldTriggerMediaPause: Boolean,
     val shouldEngageSleepCurtain: Boolean,
+    val shouldTurnOff: Boolean,
     val noiseBedMode: SleepNoiseMode,
     val noiseBedLevelPercent: Int,
     val audioConfig: ResolvedAudioConfig,
@@ -124,7 +125,8 @@ object AutoSleepResolver {
 
         val shouldPause = driftFinishedNow && (
             endAction == DriftEndAction.PAUSE_MEDIA ||
-                endAction == DriftEndAction.CURTAIN_AND_PAUSE
+                endAction == DriftEndAction.CURTAIN_AND_PAUSE ||
+                endAction == DriftEndAction.TURN_OFF_TV
             )
 
         val shouldCurtain = driftFinishedNow && (
@@ -157,6 +159,7 @@ object AutoSleepResolver {
             targetVolumeCapPercent = targetVolumeCapPercent,
             shouldTriggerMediaPause = shouldPause,
             shouldEngageSleepCurtain = shouldCurtain,
+            shouldTurnOff = driftFinishedNow && endAction == DriftEndAction.TURN_OFF_TV,
             noiseBedMode = noiseBedMode,
             noiseBedLevelPercent = (
                 settings.sleepNoiseLevelPercent.coerceIn(

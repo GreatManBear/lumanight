@@ -61,7 +61,7 @@ input[type=time],input[type=text]{background:var(--raised);border:1px solid var(
   <div class="row" id="starts"><button data-send="timer=30">30 min</button><button data-send="timer=60">60 min</button><button data-send="timer=90">90 min</button></div>
   <div class="row" id="running"><button data-send="extend=1">+15 min</button><button data-send="timer=0">Stop</button></div>
   <p>When it ends</p>
-  <div class="row"><button data-pick="timerEnd" value="keep_whisper">Keep playing</button><button data-pick="timerEnd" value="sleep_curtain">Black screen</button><button data-pick="timerEnd" value="curtain_and_pause">Black and pause</button></div>
+  <div class="row"><button data-pick="timerEnd" value="keep_whisper">Keep playing</button><button data-pick="timerEnd" value="sleep_curtain">Black screen</button><button data-pick="timerEnd" value="curtain_and_pause">Black and pause</button><button data-pick="timerEnd" value="turn_off_tv" id="tvOff" hidden>Turn off TV</button></div>
 </section>
 <section>
   <h2>Sleep sound</h2>
@@ -111,6 +111,7 @@ function draw(){
   $('#status').textContent=s.status;
   $('#left').textContent=s.timer?s.timer+' min left':'Slowly gets darker and quieter.';
   $('#starts').hidden=s.timer>0;$('#running').hidden=!s.timer;
+  $('#tvOff').hidden=!s.canTurnOff;
   $('#soundRow').hidden=s.sound==='off';
   $('#soft').textContent=s.soft;$('#soft').hidden=!s.soft||!s.fixedHours;
   $('#hours').hidden=!s.fixedHours;$('#hoursNote').hidden=s.fixedHours;

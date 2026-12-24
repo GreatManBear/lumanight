@@ -47,9 +47,12 @@ It adds a **Device** page that changes the device's own settings, as far as the 
 
 - the TV's backlight, brightness, contrast and similar picture settings, with a lower backlight at night
 - Android's own Night Light and Extra Dim, instead of a layer over the picture
-- Night Sound in players that normally can't be reached
+- Night Sound in players that normally can't be reached (Android 12 or later)
+- on TVs with Android 11 or later, **Turn Off TV** as an ending for the sleep timer
 
-The original values are saved first and put back in the morning, or when you choose Undo. What is available differs per brand, and many TVs keep their picture settings closed. Plus runs on a Hisense Android TV, but that TV keeps its backlight closed to apps, so the backlight control has only been tested on emulators. Please [report](https://github.com/GreatManBear/lumanight/issues) how it works on your TV.
+**Turn Off TV** pauses playback and puts the TV in standby once nobody has pressed a button for five minutes. Some TVs show their own warning first; any button keeps the TV on. For this Plus changes Android's `attentive_timeout` setting for a few minutes and then puts it back.
+
+The original values are saved first and put back in the morning, or when you choose Undo. What is available differs per brand, and many TVs keep their picture settings closed. Plus runs on a Hisense Android TV, where Night Sound works on everything the TV mixes itself, but that TV keeps its backlight closed to apps, so the backlight control has only been tested on emulators. Please [report](https://github.com/GreatManBear/lumanight/issues) how it works on your TV.
 
 Download the APK from [Releases](https://github.com/GreatManBear/lumanight/releases/latest).
 

@@ -61,11 +61,13 @@ class NightFilterService : Service() {
     private var shownContent = NotificationContent("Starting")
     private var settleJob: Job? = null
     private var warnedTimerEnd = 0L
+    private var turnOffJob: Job? = null
     private val isTv by lazy { isTvDevice() }
     private val isScreenOn = MutableStateFlow(true)
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             isScreenOn.value = intent.action != Intent.ACTION_SCREEN_OFF
+            if (intent.action == Intent.ACTION_SCREEN_OFF && turnOffJob?.isActive == true) onTurnedOff()
         }
     }
 
@@ -150,6 +152,7 @@ class NightFilterService : Service() {
         app.capabilityDetector.setDarkRoomMonitoring(false)
         app.overlayManager.removeOverlay()
         app.deepControls?.release()
+        app.deepControls?.endTurnOff()
         app.audioController.releaseAllEffects()
         app.sleepSoundGenerator.stop()
         serviceScope.cancel()
@@ -262,7 +265,8 @@ class NightFilterService : Service() {
             if (resolved.shouldTriggerMediaPause) {
                 app.audioController.dispatchMediaPause()
             }
-            if (resolved.shouldEngageSleepCurtain) {
+            val turningOff = resolved.shouldTurnOff && turnOff()
+            if (resolved.shouldEngageSleepCurtain || resolved.shouldTurnOff && !turningOff) {
                 app.overlayManager.setSleepCurtainActive(
                     active = true,
                     showDimClock = settings.darkClockOnCurtain,
@@ -270,6 +274,9 @@ class NightFilterService : Service() {
             }
             app.settingsRepository.markDriftCompletedHandled(true)
         }
+
+        // Stopped or given more time while the TV was about to go off.
+        if (turnOffJob?.isActive == true && (resolved.driftProgress ?: 0f) < 1f) cancelTurnOff()
 
         if ((resolved.driftProgress ?: 0f) >= 1f) {
             when {
@@ -328,6 +335,29 @@ class NightFilterService : Service() {
                 timerRunning = timerLeft != null,
             ),
         )
+    }
+
+    /** The TV goes to standby once nobody has pressed a button for a while. If somebody does, it simply stays on. */
+    private fun turnOff(): Boolean {
+        val deep = app.deepControls ?: return false
+        if (!deep.startTurnOff()) return false
+        turnOffJob?.cancel()
+        turnOffJob = serviceScope.launch {
+            delay(TURN_OFF_WAIT_MILLIS)
+            deep.endTurnOff()
+        }
+        return true
+    }
+
+    private fun cancelTurnOff() {
+        turnOffJob?.cancel()
+        app.deepControls?.endTurnOff()
+    }
+
+    /** Some TVs end apps right after going off, so the setting goes back first. Then the timer's changes go. */
+    private fun onTurnedOff() {
+        cancelTurnOff()
+        app.appScope.launch { app.cancelSleepTimer() }
     }
 
     /** On a TV the notification with "+15 min" is hard to reach, so say it on screen before anything stops. */
@@ -427,5 +457,8 @@ class NightFilterService : Service() {
         private const val CHANNEL_ID = "lumanight_filter_channel"
         private const val NOTIFICATION_ID = 1001
         private const val TIMER_WARNING_MINUTES = 2
+
+        /** A little longer than the TV waits for a button before it goes off. */
+        private const val TURN_OFF_WAIT_MILLIS = 310_000L
     }
 }

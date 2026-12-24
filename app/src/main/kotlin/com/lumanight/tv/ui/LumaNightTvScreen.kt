@@ -59,6 +59,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.lumanight.tv.LumaNightApplication
 import com.lumanight.tv.Preview
 import com.lumanight.tv.audio.DemoState
 import com.lumanight.tv.edition.Edition
@@ -449,7 +450,9 @@ private fun TonightPage(uiState: MainUiState, actions: TvActions, firstFocus: Fo
             }
         }
         Text("When it ends", style = MaterialTheme.typography.bodyMedium, color = LumaColors.MutedSlate)
-        TvChoiceGrid(items = timerEndings, columns = 4) { (action, label), mod ->
+        val canTurnOff = (LocalContext.current.applicationContext as? LumaNightApplication)?.deepControls?.canTurnOff == true
+        val endings = if (canTurnOff) timerEndings + (DriftEndAction.TURN_OFF_TV to "Turn Off TV") else timerEndings
+        TvChoiceGrid(items = endings, columns = endings.size) { (action, label), mod ->
             TvActionButton(
                 text = label,
                 selected = settings.driftEndActionId == action.id,

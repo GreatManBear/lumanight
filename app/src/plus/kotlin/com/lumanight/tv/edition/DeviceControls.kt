@@ -2,12 +2,20 @@ package com.lumanight.tv.edition
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
+import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.edit
+import com.lumanight.tv.capabilities.isTvDevice
 import com.lumanight.tv.engine.ResolvedNightState
+import com.lumanight.tv.scheduler.NightScheduleManager
+import com.lumanight.tv.scheduler.ScheduleAlarmReceiver
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.TimeUnit
@@ -54,6 +62,8 @@ class DeviceControls(private val context: Context) : DeepControls {
     private val choices = context.getSharedPreferences("lumanight_plus", Context.MODE_PRIVATE)
     private val beforeNight = Originals("lumanight_plus_night")
     private val beforeEdits = Originals("lumanight_plus_edits")
+    private val beforeTurnOff = Originals("lumanight_plus_turn_off")
+    private val isTv = context.isTvDevice()
 
     private val current = MutableStateFlow(DeviceState())
     val state: StateFlow<DeviceState> = current
@@ -65,7 +75,7 @@ class DeviceControls(private val context: Context) : DeepControls {
     fun refresh() {
         current.value = DeviceState(
             canChangeSettings = granted(Manifest.permission.WRITE_SECURE_SETTINGS),
-            canFindSound = granted(Manifest.permission.DUMP),
+            canFindSound = canFindSound,
             hasNightLight = systemFlag("config_nightDisplayAvailable"),
             hasExtraDim = systemFlag("config_reduceBrightColorsAvailable"),
             picture = PICTURE_KEYS.mapNotNull { (key, label) ->
@@ -147,8 +157,37 @@ class DeviceControls(private val context: Context) : DeepControls {
         refresh()
     }
 
+    override val canTurnOff: Boolean
+        get() = isTv && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && granted(Manifest.permission.WRITE_SECURE_SETTINGS)
+
+    /**
+     * Android TV has a setting for going to standby when nobody has pressed a button for so long, even during a film.
+     * The value is not shorter than five minutes, so that it would do little harm if it ever stayed.
+     */
+    override fun startTurnOff(): Boolean {
+        if (!canTurnOff) return false
+        wakeLater()
+        return beforeTurnOff.change(SECURE, NO_BUTTON_TIMEOUT, TURN_OFF_AFTER_MILLIS.toString())
+    }
+
+    override fun endTurnOff() {
+        if (beforeTurnOff.isNotEmpty()) beforeTurnOff.restoreAll()
+    }
+
+    /** If Android ends the app in the meantime, this starts it again, and starting puts the setting back. */
+    private fun wakeLater() {
+        val intent = Intent(context, ScheduleAlarmReceiver::class.java).setAction(NightScheduleManager.ACTION_EVALUATE_SCHEDULE)
+        val later = PendingIntent.getBroadcast(
+            context, TURN_OFF_REQUEST_CODE, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        runCatching {
+            context.getSystemService(AlarmManager::class.java)
+                .set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 2 * TURN_OFF_AFTER_MILLIS, later)
+        }
+    }
+
     override fun findSoundSessions(): Set<Int> {
-        if (!current.value.findSound || !granted(Manifest.permission.DUMP)) return emptySet()
+        if (!current.value.findSound || !canFindSound) return emptySet()
         return runCatching {
             val process = ProcessBuilder("dumpsys", "audio").redirectErrorStream(true).start()
             val text = process.inputStream.bufferedReader().use { it.readText() }
@@ -164,6 +203,10 @@ class DeviceControls(private val context: Context) : DeepControls {
         val mildest = systemNumber("config_nightDisplayColorTemperatureMax") ?: 4_082
         return (mildest - (mildest - warmest) * warmthPercent / 100f).roundToInt()
     }
+
+    /** Older versions of Android don't say which sound belongs to which player. Night Sound then goes on everything, if it may. */
+    private val canFindSound: Boolean
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && granted(Manifest.permission.DUMP)
 
     private fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
@@ -221,6 +264,9 @@ class DeviceControls(private val context: Context) : DeepControls {
         const val SECURE = "secure"
         const val GLOBAL = "global"
         const val UNSET = "-"
+        const val NO_BUTTON_TIMEOUT = "attentive_timeout"
+        const val TURN_OFF_AFTER_MILLIS = 300_000L
+        const val TURN_OFF_REQUEST_CODE = 4203
         const val NIGHT_LIGHT = "use_night_light"
         const val EXTRA_DIM = "use_extra_dim"
         const val BACKLIGHT = "lower_backlight"

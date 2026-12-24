@@ -40,6 +40,7 @@ internal class RemoteCommands(private val app: LumaNightApplication) {
             "quiet" to settings.autoVolumeDriftEnabled,
             "timer" to (resolved.driftRemainingMinutes ?: 0),
             "timerEnd" to settings.driftEndActionId,
+            "canTurnOff" to (app.deepControls?.canTurnOff == true),
             "fixedHours" to fixedHours,
             "start" to settings.nightStartMinutes,
             "end" to settings.dayStartMinutes,

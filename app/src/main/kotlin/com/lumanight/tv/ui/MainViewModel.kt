@@ -78,6 +78,7 @@ data class MainUiState(
     val phoneRemoteAvailable: Boolean = false,
     val phoneRemoteAddress: String? = null,
     val soundDemo: DemoState = DemoState.OFF,
+    val adaptiveBrightness: Boolean = true,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -178,6 +179,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             phoneRemoteAvailable = phoneRemoteAvailable,
             phoneRemoteAddress = snapshot.phoneRemoteAddress,
             soundDemo = snapshot.soundDemo,
+            // While the filter holds the brightness down, the phone's own choice can't be seen.
+            adaptiveBrightness = resolved.systemBrightnessSyncEnabled || capabilityDetector.isAdaptiveBrightnessOn(),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -387,6 +390,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             if (enabled && !overlayManager.hasOverlayPermission()) return@launch requestOverlayPermissionFlow()
             app.setExtraDim(enabled)
+        }
+    }
+
+    fun setOutside(on: Boolean) {
+        viewModelScope.launch {
+            if (on && !overlayManager.hasOverlayPermission()) return@launch requestOverlayPermissionFlow()
+            app.setOutside(on)
+        }
+    }
+
+    /** While it is on, the new time counts from now. */
+    fun setOutsideMinutes(minutes: Int) {
+        viewModelScope.launch {
+            settingsRepository.setOutsideMinutes(minutes)
+            if (settingsRepository.settingsFlow.first().isOutside(System.currentTimeMillis())) app.setOutside(true)
         }
     }
 

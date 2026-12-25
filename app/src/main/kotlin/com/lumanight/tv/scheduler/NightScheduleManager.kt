@@ -36,6 +36,7 @@ class NightScheduleManager(private val context: Context) {
         val shouldRunService = evaluation.effectiveEnabled ||
             settings.isAutomatic ||
             settings.driftStartEpochMillis > 0L ||
+            settings.isOutside(now.toInstant().toEpochMilli()) ||
             curtainActiveOrPending
 
         if (shouldRunService) {

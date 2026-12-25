@@ -15,8 +15,8 @@ tab('Sleep'); tap('30 min'); wait_overlays(1, 'timer turns filter on'); wait_tex
 shot('31-timer'); tap('+15 min')
 assert any(find(f'{m} min left') for m in (45, 44, 43)), 'timer not extended'; print('PASS +15 min extends timer')
 tap('Stop timer'); wait_overlays(0, 'stopping the timer puts back the filter it turned on')
-tab('Tonight'); tap('Night filter'); wait_overlays(1, 'filter on'); tab('Sleep'); tap('30 min'); time.sleep(1); tap('Stop timer'); wait_overlays(1, 'a filter that was already on stays')
-tab('Tonight'); tap('Night filter'); wait_overlays(0, 'off')
+tab('Screen'); tap('Night filter'); wait_overlays(1, 'filter on'); tab('Sleep'); tap('30 min'); time.sleep(1); tap('Stop timer'); wait_overlays(1, 'a filter that was already on stays')
+tab('Screen'); tap('Night filter'); wait_overlays(0, 'off')
 # Shortcuts, from the launcher
 sh('input keyevent HOME'); time.sleep(1)
 shortcut('QUICK_TOGGLE'); wait_overlays(1, 'shortcut turns filter on')

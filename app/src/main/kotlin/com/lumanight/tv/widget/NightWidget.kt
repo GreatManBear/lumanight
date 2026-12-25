@@ -23,8 +23,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * One home screen widget that grows with its size: the filter alone, then automatic, extra dim and the black screen
- * next to it, and with two rows also the status, the strengths and the sleep timer.
+ * One home screen widget that grows with its size: the filter alone, then automatic, extra dim, the black screen and
+ * Outside mode next to it, and with two rows also the status, the strengths and the sleep timer.
  */
 class NightWidget : AppWidgetProvider() {
 
@@ -57,6 +57,7 @@ class NightWidget : AppWidgetProvider() {
             Tap.AUTO -> app.setAutomatic(!settings.isAutomatic)
             Tap.EXTRA_DIM -> app.setExtraDim(!(isOn && settings.extraDimEnabled))
             Tap.BLACK -> app.showBlackScreen()
+            Tap.OUTSIDE -> app.setOutside(!settings.isOutside(System.currentTimeMillis()))
             Tap.GENTLE, Tap.MEDIUM, Tap.STRONG -> {
                 app.settingsRepository.setAutoLevel(AutoLevel.valueOf(tap.name))
                 if (isOn) app.settingsChanged() else app.setFilterByHand(true)
@@ -69,25 +70,26 @@ class NightWidget : AppWidgetProvider() {
         }
     }
 
-    private enum class Tap { FILTER, AUTO, EXTRA_DIM, BLACK, GENTLE, MEDIUM, STRONG, TIMER }
+    private enum class Tap { FILTER, AUTO, EXTRA_DIM, BLACK, OUTSIDE, GENTLE, MEDIUM, STRONG, TIMER }
 
     private data class Shown(
         val allowed: Boolean,
         val filterOn: Boolean,
         val automatic: Boolean,
         val extraDim: Boolean,
+        val outside: Boolean,
         val level: AutoLevel?,
         val timerMinutes: Int?,
         val status: String,
     )
 
     companion object {
-        private const val ON_ICON = 0xFF231A0C.toInt()
+        internal const val ON_ICON = 0xFF231A0C.toInt()
         private const val AMBER = 0xFFEBBC78.toInt()
-        private const val CREAM = 0xFFEFEBE4.toInt()
+        internal const val CREAM = 0xFFEFEBE4.toInt()
 
         /** Widths from which one more button fits. */
-        private val WIDTHS = listOf(40f, 110f, 200f, 260f)
+        private val WIDTHS = listOf(40f, 110f, 200f, 260f, 320f)
         private const val HEIGHT_FOR_LABELS = 76f
         private const val HEIGHT_FOR_MORE = 150f
 
@@ -95,6 +97,7 @@ class NightWidget : AppWidgetProvider() {
 
         /** Called on every change of state. Cheap when nothing is different or no widget is placed. */
         fun refresh(context: Context, always: Boolean = false) {
+            OutsideWidget.refresh(context, always)
             val app = context.applicationContext as LumaNightApplication
             val manager = AppWidgetManager.getInstance(app) ?: return // some TVs have no widgets at all
             val ids = runCatching { manager.getAppWidgetIds(ComponentName(app, NightWidget::class.java)) }.getOrNull()
@@ -117,6 +120,7 @@ class NightWidget : AppWidgetProvider() {
                 filterOn = isOn,
                 automatic = settings.isAutomatic,
                 extraDim = isOn && settings.extraDimEnabled,
+                outside = allowed && settings.isOutside(System.currentTimeMillis()),
                 level = settings.chosenLevel.takeIf { isOn || settings.isAutomatic },
                 timerMinutes = AutoSleepResolver.computeDriftRemainingMinutes(
                     System.currentTimeMillis(), settings.driftStartEpochMillis, settings.driftDurationMinutes,
@@ -156,6 +160,7 @@ class NightWidget : AppWidgetProvider() {
             button(1, Tap.AUTO, R.id.widget_auto, R.id.widget_auto_icon, R.id.widget_auto_label, R.string.tile_auto_label, shown.automatic)
             button(2, Tap.EXTRA_DIM, R.id.widget_extra, R.id.widget_extra_icon, R.id.widget_extra_label, R.string.tile_extra_dim_label, shown.extraDim)
             button(3, Tap.BLACK, R.id.widget_black, R.id.widget_black_icon, R.id.widget_black_label, R.string.tile_black_label, null)
+            button(4, Tap.OUTSIDE, R.id.widget_outside, R.id.widget_outside_icon, R.id.widget_outside_label, R.string.tile_outside_label, shown.outside)
 
             views.setViewVisibility(R.id.widget_status, if (more) View.VISIBLE else View.GONE)
             views.setViewVisibility(R.id.widget_levels, if (more) View.VISIBLE else View.GONE)

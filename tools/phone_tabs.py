@@ -25,8 +25,8 @@ def use():
 def look():
     fresh(); tap('Hours'); time.sleep(1)
     def tour(name):
-        for t in ('Tonight', 'Sleep', 'Settings'): tab(t); shot(f'{name}-{t.lower()}')
-        tab('Tonight')
+        for t in ('Screen', 'Sleep', 'Settings'): tab(t); shot(f'{name}-{t.lower()}')
+        tab('Screen')
     try:
         sh('settings put system font_scale 1.5'); time.sleep(2); tour('20-large')
         sh('settings put system font_scale 1.0; settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(2.5); tour('21-side')

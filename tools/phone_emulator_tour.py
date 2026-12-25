@@ -15,7 +15,7 @@ try:
     if not on(): tap('Night filter')
     wait_overlays(1, 'filter on'); shot('10-covers-nav-bar')
     tab('Sleep'); tap('30 min'); wait_text('Stop timer', 'timer starts'); shot('11-timer')
-    tab('Tonight'); tap('Night filter'); wait_overlays(0, 'switch off also ends timer')
+    tab('Screen'); tap('Night filter'); wait_overlays(0, 'switch off also ends timer')
     # Schedule: at night it is on, by day it waits. The main switch overrides it without cancelling it.
     hour = int(sh('date +%H'))
     tap('Hours'); wait_text('Nights', 'hours shown'); shot('12-schedule')
@@ -40,7 +40,7 @@ try:
     wait_overlays(0, 'off again')
     assert volume() == vol, f'media volume changed {vol} -> {volume()}'
     print('PASS media volume untouched at', vol)
-    tab('Settings'); shot('13-settings'); tab('Tonight')
+    tab('Settings'); shot('13-settings'); tab('Screen')
     sh('settings put system font_scale 1.5'); time.sleep(2); top(); shot('14-large-text')
     sh('settings put system font_scale 1.0')
     sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(2); shot('15-landscape')

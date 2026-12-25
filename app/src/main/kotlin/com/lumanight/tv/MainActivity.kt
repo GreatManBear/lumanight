@@ -20,6 +20,7 @@ import com.lumanight.tv.service.AutomaticTileService
 import com.lumanight.tv.service.BlackScreenTileService
 import com.lumanight.tv.service.ExtraDimTileService
 import com.lumanight.tv.service.FilterTileService
+import com.lumanight.tv.service.OutsideTileService
 import com.lumanight.tv.ui.LumaNightTvScreen
 import com.lumanight.tv.ui.MainUiState
 import com.lumanight.tv.ui.MainViewModel
@@ -30,6 +31,7 @@ import com.lumanight.tv.ui.PhoneTile
 import com.lumanight.tv.ui.TvActions
 import com.lumanight.tv.ui.theme.LumaNightTvTheme
 import com.lumanight.tv.widget.NightWidget
+import com.lumanight.tv.widget.OutsideWidget
 
 class MainActivity : ComponentActivity() {
 
@@ -133,6 +135,10 @@ class MainActivity : ComponentActivity() {
         onWakeFadeChange = viewModel::setWakeFadeMinutes,
         onFadeInChange = viewModel::selectFadeDuration,
         onExtraDimChange = viewModel::setExtraDim,
+        onOutsideChange = viewModel::setOutside,
+        onOutsideMinutesChange = viewModel::setOutsideMinutes,
+        onOpenDisplaySettings = { viewModel.openNativeDisplaySettings(this) },
+        onAddOutsideWidget = widgets()?.let { manager -> { manager.requestPinAppWidget(ComponentName(this, OutsideWidget::class.java), null, null) } },
         onAddWidget = widgets()?.let { manager -> { manager.requestPinAppWidget(ComponentName(this, NightWidget::class.java), null, null) } },
         onSaveLook = viewModel::saveLook,
         onRemoveLook = viewModel::removeLook,
@@ -158,6 +164,7 @@ class MainActivity : ComponentActivity() {
             PhoneTile.FILTER -> Triple(FilterTileService::class.java, R.string.tile_label, R.drawable.ic_night_tile)
             PhoneTile.AUTOMATIC -> Triple(AutomaticTileService::class.java, R.string.tile_auto_label, R.drawable.ic_auto)
             PhoneTile.EXTRA_DIM -> Triple(ExtraDimTileService::class.java, R.string.tile_extra_dim_label, R.drawable.ic_extra_dim)
+            PhoneTile.OUTSIDE -> Triple(OutsideTileService::class.java, R.string.tile_outside_label, R.drawable.ic_outside)
             PhoneTile.BLACK_SCREEN -> Triple(BlackScreenTileService::class.java, R.string.tile_black_label, R.drawable.ic_black_tile)
         }
         getSystemService(StatusBarManager::class.java)?.requestAddTileService(

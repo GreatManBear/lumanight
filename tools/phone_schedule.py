@@ -26,13 +26,13 @@ sh('logcat -b crash -c')
 
 def looks():
     fresh()
-    tab('Settings'); absent('Your looks', 'no empty list of looks'); tab('Tonight')
+    tab('Settings'); absent('Your looks', 'no empty list of looks'); tab('Screen')
     tap('Save this look', 10); shot('42-name'); sh('input text Movie'); time.sleep(.5); tap('Save', 0)
     tab('Settings'); wait_text('Remove', 'look saved'); shot('43-looks')
-    tab('Tonight'); wait_text('Movie', 'saved look appears with the others')
+    tab('Screen'); wait_text('Movie', 'saved look appears with the others')
     tap('Strong'); wait_overlays(1, 'look turns filter on'); tap('Movie'); wait_text('5%', 'saved look brings its levels back')
     tap('Night filter'); wait_overlays(0, 'off')
-    tab('Settings'); tap('Remove'); time.sleep(.5); absent('Remove', 'look removed'); tab('Tonight'); absent('Movie', 'and gone from the filter')
+    tab('Settings'); tap('Remove'); time.sleep(.5); absent('Remove', 'look removed'); tab('Screen'); absent('Movie', 'and gone from the filter')
 
 def week():
     fresh()

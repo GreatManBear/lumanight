@@ -94,6 +94,11 @@ class ExtraDimTileService : SwitchTileService() {
     override suspend fun turn(on: Boolean) = app.setExtraDim(on)
 }
 
+class OutsideTileService : SwitchTileService() {
+    override fun isOn(settings: AppSettings) = settings.isOutside(System.currentTimeMillis())
+    override suspend fun turn(on: Boolean) = app.setOutside(on)
+}
+
 /** Quick Settings tile that goes straight to the black screen from any app. */
 class BlackScreenTileService : TileService() {
 

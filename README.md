@@ -22,7 +22,8 @@ If the test page says the app isn't available, try again later: access can take 
 - **Auto Night Light on TV:** dims and warms the picture a little every night, in three strengths. Changes made by day are only previewed.
 - **Compare:** a split screen shows the picture with and without the filter.
 - **Night filter on phones and tablets:** Gentle, Medium or Strong, by hand, at set hours, from sunset to sunrise or when the room gets dark. Extra dim makes a bright page much darker for the moment.
-- **Widget and tiles on phones:** switch the filter, automatic mode, extra dim and the black screen from the home screen or Quick Settings.
+- **Outside mode on phones and tablets:** full brightness for the sun with one tap, and the filter waits. Ends by itself, or when you are back inside. In full sun it lets Android's adaptive brightness take over, which can go brighter than any app may ask for.
+- **Widgets and tiles on phones:** switch the filter, automatic mode, extra dim, the black screen and Outside mode from the home screen or Quick Settings.
 - **No notifications:** LumaNight never asks to send them.
 - **Schedule:** the same hours every night, different hours per night, or sunset to sunrise without using your location.
 - **Sleep timer:** slowly gets darker and quieter, then shows a black screen and can pause what's playing.
@@ -88,7 +89,7 @@ Code is in `app/src/main/kotlin/com/lumanight/tv`:
 | `ui` | TV and phone screens |
 | `engine` | what the night light should do right now |
 | `scheduler` | nights, hours and sunset |
-| `widget` | the home screen widget on phones |
+| `widget` | the home screen widgets on phones |
 | `remote` | the small web server behind Phone Remote |
 
 The Phone Remote page and the Internet permission are in `app/src/tvOnly`, so the phone version has neither. LumaNight Plus is in `app/src/plus`. `tools` has the scripts that test the app on emulators.

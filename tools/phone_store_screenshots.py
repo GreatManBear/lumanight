@@ -13,7 +13,7 @@ try:
         tap('Medium'); time.sleep(6); shot('phone-1-tonight')
         tap('Compare'); time.sleep(1.5); shot('phone-2-compare'); tap('Done', 0)
         widget(); shot('phone-3-widget')
-        home_app(); tab('Tonight'); tap('Night filter'); tap('Hours'); tap('Nights'); tap('Week + weekend', 0); down(700); shot('phone-4-automatic')
+        home_app(); tab('Screen'); tap('Night filter'); tap('Hours'); tap('Nights'); tap('Week + weekend', 0); down(700); shot('phone-4-automatic')
         tab('Sleep'); time.sleep(1); shot('phone-5-sleep')
         tab('Settings'); time.sleep(1); shot('phone-6-settings')
     if PART in ('all', 'tablet'):

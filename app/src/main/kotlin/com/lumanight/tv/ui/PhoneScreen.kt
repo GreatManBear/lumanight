@@ -98,7 +98,11 @@ data class PhoneActions(
     val onWakeFadeChange: (Int) -> Unit = {},
     val onFadeInChange: (Int) -> Unit = {},
     val onExtraDimChange: (Boolean) -> Unit = {},
+    val onOutsideChange: (Boolean) -> Unit = {},
+    val onOutsideMinutesChange: (Int) -> Unit = {},
+    val onOpenDisplaySettings: () -> Unit = {},
     /** Null where the home screen can't be asked to add a widget. */
+    val onAddOutsideWidget: (() -> Unit)? = null,
     val onAddWidget: (() -> Unit)? = null,
     val onSaveLook: (String) -> Unit = {},
     val onRemoveLook: (String) -> Unit = {},
@@ -122,10 +126,11 @@ enum class PhoneTile(val button: String) {
     AUTOMATIC("Automatic"),
     EXTRA_DIM("Extra dim"),
     BLACK_SCREEN("Black screen"),
+    OUTSIDE("Outside mode"),
 }
 
 private enum class PhoneTab(val label: String, val icon: Int) {
-    TONIGHT("Tonight", R.drawable.ic_night_tile),
+    SCREEN("Screen", R.drawable.ic_night_tile),
     SLEEP("Sleep", R.drawable.ic_sleep),
     SETTINGS("Settings", R.drawable.ic_tune),
 }
@@ -156,7 +161,7 @@ private val timerEndings = listOf(
 
 @Composable
 fun PhoneScreen(uiState: MainUiState, actions: PhoneActions) {
-    var tab by rememberSaveable { mutableStateOf(PhoneTab.TONIGHT) }
+    var tab by rememberSaveable { mutableStateOf(PhoneTab.SCREEN) }
     var namingLook by rememberSaveable { mutableStateOf(false) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var comparing by rememberSaveable { mutableStateOf(false) }
@@ -170,18 +175,21 @@ fun PhoneScreen(uiState: MainUiState, actions: PhoneActions) {
         PhoneCompare(uiState, actions, onDone = { comparing = false })
         return
     }
-    BackHandler(enabled = tab != PhoneTab.TONIGHT) { tab = PhoneTab.TONIGHT }
+    BackHandler(enabled = tab != PhoneTab.SCREEN) { tab = PhoneTab.SCREEN }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Every tab opens at its top.
         key(tab) {
-            TabPage(tab.takeIf { it != PhoneTab.TONIGHT }?.label ?: stringResource(R.string.app_name), Modifier.weight(1f)) { wide ->
+            TabPage(tab.takeIf { it != PhoneTab.SCREEN }?.label ?: stringResource(R.string.app_name), Modifier.weight(1f)) { wide ->
                 if (!uiState.capabilities.hasOverlayPermission) PermissionCard(actions)
                 when (tab) {
-                    PhoneTab.TONIGHT -> Cards(
+                    PhoneTab.SCREEN -> Cards(
                         wide,
                         { FilterCard(uiState, actions, onCompare = { comparing = true }, onSaveLook = { namingLook = true }) },
-                        { AutomaticCard(uiState, actions) },
+                        {
+                            AutomaticCard(uiState, actions)
+                            OutsideCard(uiState, actions)
+                        },
                     )
                     PhoneTab.SLEEP -> Cards(
                         wide,
@@ -347,6 +355,37 @@ private fun AutomaticCard(uiState: MainUiState, actions: PhoneActions) {
             onSelect = { if (mode != it) actions.onAutoModeChange(it) },
         )
         Rows { AutomaticDetails(uiState, mode, actions) }
+    }
+}
+
+/** For the sun: the opposite of the night filter. */
+@Composable
+private fun OutsideCard(uiState: MainUiState, actions: PhoneActions) {
+    val settings = uiState.settings
+    // Not uiState.now: it can be a few seconds old, which would show a minute too many right after switching on.
+    val left = settings.outsideMinutesLeft(System.currentTimeMillis())
+    val hasSensor = uiState.capabilities.hasAmbientLightSensor
+    PhoneCard {
+        SwitchRow(
+            title = "Outside mode",
+            subtitle = when {
+                left != null -> "Full brightness, $left min left"
+                hasSensor -> "Full brightness and no tint. Ends by itself, or when you're back inside."
+                else -> "Full brightness and no tint. Ends by itself."
+            },
+            checked = left != null && uiState.capabilities.hasOverlayPermission,
+            onChange = actions.onOutsideChange,
+        )
+        Segments(
+            options = AppSettings.OUTSIDE_OPTIONS,
+            selected = settings.outsideMinutes,
+            label = { "$it min" },
+            onSelect = actions.onOutsideMinutesChange,
+        )
+        if (hasSensor && !uiState.adaptiveBrightness) {
+            Caption("Many phones go even brighter in full sun, but only with Android's adaptive brightness on.")
+            TextButton(onClick = actions.onOpenDisplaySettings) { Text("Display settings") }
+        }
     }
 }
 
@@ -607,6 +646,12 @@ private fun ShortcutsCard(actions: PhoneActions) {
                 FilledTonalButton(onClick = addWidget) { Text("Add widget") }
             }
         }
+        actions.onAddOutsideWidget?.let { addWidget ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                CardTitle("Outside widget", "Just Outside mode, in one tap.", Modifier.weight(1f))
+                FilledTonalButton(onClick = addWidget) { Text("Add outside") }
+            }
+        }
         actions.onAddTile?.let { addTile ->
             CardTitle("Quick Settings", "Swipe down in any app and tap once. Add:")
             Segments(PhoneTile.entries, null, PhoneTile::button, addTile, isChoice = false, perRow = 2)
@@ -667,7 +712,7 @@ private fun PermissionDialogs(uiState: MainUiState, actions: PhoneActions) {
             title = { Text("Display over other apps") },
             text = {
                 Text(
-                    "LumaNight uses this permission only to draw its dim and warm layer, and the black screen, on top of whatever you are watching or reading.\n\n" +
+                    "LumaNight uses this permission only to draw its dim and warm layer and the black screen on top of whatever you are watching or reading, and to hold full brightness in Outside mode.\n\n" +
                         "It cannot see your screen, your taps pass through the filter to the app underneath, and no data is collected.\n\n" +
                         "On the next screen, find LumaNight, turn it on, then come back.",
                     modifier = Modifier.verticalScroll(rememberScrollState()),

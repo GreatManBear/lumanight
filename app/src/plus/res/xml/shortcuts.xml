@@ -33,4 +33,15 @@
             android:targetPackage="com.lumanight.tv.plus"
             android:targetClass="com.lumanight.tv.QuickActionActivity" />
     </shortcut>
+    <shortcut
+        android:shortcutId="outside"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_outside"
+        android:shortcutShortLabel="@string/shortcut_outside"
+        android:shortcutLongLabel="@string/shortcut_outside_long">
+        <intent
+            android:action="com.lumanight.tv.action.QUICK_OUTSIDE"
+            android:targetPackage="com.lumanight.tv.plus"
+            android:targetClass="com.lumanight.tv.QuickActionActivity" />
+    </shortcut>
 </shortcuts>

@@ -70,6 +70,7 @@
                 <action android:name="com.lumanight.tv.action.QUICK_TIMER" />
                 <action android:name="com.lumanight.tv.action.QUICK_AUTO" />
                 <action android:name="com.lumanight.tv.action.QUICK_EXTRA_DIM" />
+                <action android:name="com.lumanight.tv.action.QUICK_OUTSIDE" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
@@ -134,6 +135,17 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".service.OutsideTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_outside"
+            android:label="@string/tile_outside_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- Home screen widget. TVs have no place for widgets and ignore it. -->
         <receiver
             android:name=".widget.NightWidget"
@@ -147,13 +159,26 @@
                 android:resource="@xml/night_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.OutsideWidget"
+            android:exported="false"
+            android:icon="@drawable/ic_shortcut_outside"
+            android:label="@string/outside_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/outside_widget_info" />
+        </receiver>
+
         <service
             android:name=".service.NightFilterService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Applies persistent screen dimmer and blue-light filter overlay and manages scheduled sleep timer." />
+                android:value="Applies persistent screen dimmer and blue-light filter overlay, holds full brightness in Outside mode, and manages scheduled sleep timer." />
         </service>
 
         <receiver

@@ -37,7 +37,7 @@ try:
         assert (get('picture_backlight'), get('picture_contrast')) != ('80', '50'), 'nothing edited'; print('PASS picture edited', get('picture_backlight'), get('picture_contrast'))
         press('Undo My Picture'); until('picture_backlight', lambda v: v == '80', 'undone'); until('picture_contrast', lambda v: v == '50', 'undone')
     else:
-        tap('Lower the backlight at night'); tab('Tonight'); tap('Night filter')
+        tap('Lower the backlight at night'); tab('Screen'); tap('Night filter')
         until('picture_backlight', lambda v: v == '48', 'backlight goes to 60% of normal')
         sh(f'am kill {PKG}; am crash {PKG}'); time.sleep(3); home_app(); time.sleep(1); print('after a crash:', get('picture_backlight'))
         top(); tap('Night filter'); time.sleep(1)

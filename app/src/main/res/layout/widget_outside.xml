@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One switch. OutsideWidget hides the text when there is only room for the circle. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:clipToOutline="true"
+    android:gravity="center"
+    android:orientation="horizontal"
+    android:padding="8dp">
+
+    <ImageView
+        android:id="@+id/outside_icon"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:background="@drawable/widget_circle_off"
+        android:importantForAccessibility="no"
+        android:padding="10dp"
+        android:src="@drawable/ic_outside"
+        android:tint="#FFEFEBE4" />
+
+    <LinearLayout
+        android:id="@+id/outside_text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/outside_short"
+            android:textColor="#FFEFEBE4"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/outside_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/outside_widget_off"
+            android:textColor="#FFA6A7AC"
+            android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

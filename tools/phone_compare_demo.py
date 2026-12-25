@@ -8,4 +8,4 @@ sh(f'input swipe {w//2} {h//2} {w//4} {h//2} 500'); time.sleep(.6); shot('91-dra
 tap('Strong', 0); time.sleep(1); wait_overlays(0, 'still aside'); shot('92-strong'); tap('Done', 0); wait_overlays(1, 'filter comes back')
 tab('Sleep'); tap('Play a before and after'); time.sleep(1.5); shot('93-demo'); wait_text('Without', 'demo plays')
 tap('Stop', 0); wait_text('Play a before and after', 'and stops'); shot('94-off')
-tab('Tonight'); tap('Night filter'); wait_overlays(0, 'off'); no_crash()
+tab('Screen'); tap('Night filter'); wait_overlays(0, 'off'); no_crash()

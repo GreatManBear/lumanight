@@ -150,6 +150,7 @@ class NightFilterService : Service() {
         unregisterReceiver(screenReceiver)
         app.capabilityDetector.setAudioMonitoringEnabled(false)
         app.capabilityDetector.setDarkRoomMonitoring(false)
+        app.outsideLight.follow(outside = false, screenOn = false)
         app.overlayManager.removeOverlay()
         app.deepControls?.release()
         app.deepControls?.endTurnOff()
@@ -175,8 +176,9 @@ class NightFilterService : Service() {
                 app.capabilityDetector.isRoomDarkFlow,
                 app.preview,
                 isScreenOn,
+                app.outsideLight.state,
                 ticker,
-            ) { _, _, _, _, _ -> }
+            ) { _: Array<Any?> -> }
             combine(
                 app.settingsRepository.settingsFlow,
                 app.capabilityDetector.capabilitiesFlow,
@@ -209,6 +211,9 @@ class NightFilterService : Service() {
             scheduleEvaluation = evaluation,
             nowEpochMillis = nowEpochMillis,
         )
+
+        val outsideLeft = settings.outsideMinutesLeft(nowEpochMillis)
+        followOutside(outsideLeft != null, settings)
 
         // Extra dim is for now, never a surprise on the next evening.
         if (settings.extraDimEnabled && !resolved.isFilterActive) app.settingsRepository.setExtraDim(false)
@@ -299,6 +304,7 @@ class NightFilterService : Service() {
         if (!resolved.isFilterActive &&
             !settings.isAutomatic &&
             settings.driftStartEpochMillis == 0L &&
+            outsideLeft == null &&
             !app.overlayManager.isCurtainActiveOrRequested()
         ) {
             isStopping = true
@@ -313,6 +319,7 @@ class NightFilterService : Service() {
         warnBeforeTimerEnds(settings, timerLeft)
         val statusText = when {
             curtainOn -> "Black screen is on. Sound keeps playing."
+            outsideLeft != null -> "Outside mode: full brightness, $outsideLeft min left"
             resolved.isFilterActive -> buildString {
                 append("${resolved.dimPercent}% dim, ${resolved.warmthPercent}% warm")
                 if (timerLeft != null) append(". Timer: $timerLeft min left")
@@ -335,6 +342,18 @@ class NightFilterService : Service() {
                 timerRunning = timerLeft != null,
             ),
         )
+    }
+
+    /**
+     * Full brightness, except in full sun with adaptive brightness on: an app can only ask for the normal maximum, and
+     * asking switches off the brighter range that Android keeps for the sun.
+     */
+    private suspend fun followOutside(outside: Boolean, settings: AppSettings) {
+        app.outsideLight.follow(outside, isScreenOn.value)
+        val light = app.outsideLight.state.value
+        val androidGoesHigher = light.fullSun && app.capabilityDetector.isAdaptiveBrightnessOn()
+        app.overlayManager.setFullBrightness(outside && !androidGoesHigher && !app.overlayManager.isCurtainActiveOrRequested())
+        if (outside && light.wentInside || !outside && settings.outsideUntilEpochMillis != 0L) app.settingsRepository.setOutsideUntil(0L)
     }
 
     /** The TV goes to standby once nobody has pressed a button for a while. If somebody does, it simply stays on. */

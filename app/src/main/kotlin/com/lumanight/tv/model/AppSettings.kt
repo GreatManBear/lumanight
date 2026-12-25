@@ -9,6 +9,9 @@ data class AppSettings(
     val extraDimEnabled: Boolean = false,
     /** The filter was off before extra dim, so it goes off again with it. */
     val extraDimTurnedFilterOn: Boolean = false,
+    /** Phones: full brightness and no filter until then. 0 = off. */
+    val outsideUntilEpochMillis: Long = 0L,
+    val outsideMinutes: Int = DEFAULT_OUTSIDE_MINUTES,
     /** The person's own level. A TV that follows [autoLevelId] doesn't use it. */
     val dimPercent: Int = AutoLevel.GENTLE.dimPercent,
     val warmthPercent: Int = AutoLevel.GENTLE.warmthPercent,
@@ -115,6 +118,14 @@ data class AppSettings(
             autoLevel.takeIf { autoModeEnabled }
         }
 
+    /** Whole minutes left of Outside mode, or null when it is off. Also null if the clock was set back a lot. */
+    fun outsideMinutesLeft(nowEpochMillis: Long): Int? {
+        val left = outsideUntilEpochMillis - nowEpochMillis
+        return if (left in 1..OUTSIDE_OPTIONS.last() * 60_000L) ((left + 59_999L) / 60_000L).toInt() else null
+    }
+
+    fun isOutside(nowEpochMillis: Long): Boolean = outsideMinutesLeft(nowEpochMillis) != null
+
     val scheduleRepeat: ScheduleRepeat get() = ScheduleRepeat.fromId(scheduleRepeatId)
 
     /** The hours of the night that starts on [day]. Sunset schedules run every night and don't use this. */
@@ -137,6 +148,8 @@ data class AppSettings(
         const val TIMER_EXTRA_DIM_PERCENT = 12
         const val EXTRA_DIM_PERCENT = 25
         const val MAX_WARMTH_PERCENT = 100
+        const val DEFAULT_OUTSIDE_MINUTES = 30
+        val OUTSIDE_OPTIONS = listOf(15, 30, 60, 120)
         const val MIN_SOLAR_OFFSET_MINUTES = -60
         const val MAX_SOLAR_OFFSET_MINUTES = 60
         const val MIN_SYSTEM_BRIGHTNESS_PERCENT = 5

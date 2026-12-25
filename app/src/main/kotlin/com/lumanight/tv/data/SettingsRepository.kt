@@ -107,6 +107,8 @@ class SettingsRepository(private val context: Context) {
             filterEnabled = prefs[Keys.FILTER_ENABLED] ?: false,
             extraDimEnabled = prefs[Keys.EXTRA_DIM_ENABLED] ?: false,
             extraDimTurnedFilterOn = prefs[Keys.EXTRA_DIM_TURNED_FILTER_ON] ?: false,
+            outsideUntilEpochMillis = prefs[Keys.OUTSIDE_UNTIL_EPOCH_MILLIS] ?: 0L,
+            outsideMinutes = prefs[Keys.OUTSIDE_MINUTES] ?: AppSettings.DEFAULT_OUTSIDE_MINUTES,
             lastAutoWasDarkRoom = prefs[Keys.LAST_AUTO_WAS_DARK_ROOM] ?: false,
             dimPercent = (prefs[Keys.DIM_PERCENT] ?: defaults.dimPercent)
                 .coerceIn(0, AppSettings.MAX_DIM_PERCENT),
@@ -309,6 +311,15 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.EXTRA_DIM_ENABLED] = enabled
             prefs[Keys.EXTRA_DIM_TURNED_FILTER_ON] = enabled && turnedFilterOn
         }
+    }
+
+    /** 0 ends it. */
+    suspend fun setOutsideUntil(epochMillis: Long) {
+        context.settingsDataStore.edit { it[Keys.OUTSIDE_UNTIL_EPOCH_MILLIS] = epochMillis }
+    }
+
+    suspend fun setOutsideMinutes(minutes: Int) {
+        context.settingsDataStore.edit { it[Keys.OUTSIDE_MINUTES] = minutes }
     }
 
     suspend fun setFilterEnabled(enabled: Boolean) {
@@ -561,6 +572,8 @@ class SettingsRepository(private val context: Context) {
         val FILTER_ENABLED = booleanPreferencesKey("filter_enabled")
         val EXTRA_DIM_ENABLED = booleanPreferencesKey("extra_dim_enabled")
         val EXTRA_DIM_TURNED_FILTER_ON = booleanPreferencesKey("extra_dim_turned_filter_on")
+        val OUTSIDE_UNTIL_EPOCH_MILLIS = longPreferencesKey("outside_until_epoch_millis")
+        val OUTSIDE_MINUTES = intPreferencesKey("outside_minutes")
         val LAST_AUTO_WAS_DARK_ROOM = booleanPreferencesKey("last_auto_was_dark_room")
         val DIM_PERCENT = intPreferencesKey("dim_percent")
         val WARMTH_PERCENT = intPreferencesKey("warmth_percent")

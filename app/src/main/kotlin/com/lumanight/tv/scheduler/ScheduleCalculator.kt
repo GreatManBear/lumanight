@@ -37,6 +37,8 @@ data class ScheduleEvaluation(
     val nextTransition: ZonedDateTime? = null,
     /** True while a manual on/off is holding the schedule back. */
     val isOverridden: Boolean = false,
+    /** The filter would be on, but Outside mode holds it back. */
+    val isPausedOutside: Boolean = false,
 ) {
     val dimPercent: Int
         get() = if (effectiveEnabled) waking(fadedIn(fadeFromDimPercent, fullDimPercent)) else 0
@@ -129,6 +131,13 @@ object ScheduleCalculator {
         settings: AppSettings,
         roomIsDark: Boolean = false,
     ): ScheduleEvaluation {
+        val night = evaluateNight(now, settings, roomIsDark)
+        // Nobody wants a dimmed screen in the sun. The filter waits until Outside mode is over.
+        if (!night.effectiveEnabled || !settings.isOutside(now.toInstant().toEpochMilli())) return night
+        return night.copy(effectiveEnabled = false, isPausedOutside = true)
+    }
+
+    private fun evaluateNight(now: ZonedDateTime, settings: AppSettings, roomIsDark: Boolean): ScheduleEvaluation {
         val natural = evaluateWithoutOverride(now, settings, roomIsDark)
         if (!hasActiveOverride(settings, now.toInstant().toEpochMilli())) return natural
         // A dark room, or an off switch in the daytime, already matches what was asked for. "On" under a schedule

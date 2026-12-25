@@ -78,7 +78,7 @@ object AutoSleepResolver {
         val isFilterActive = if (settings.isAutomatic) {
             scheduleEvaluation.effectiveEnabled
         } else {
-            settings.filterEnabled
+            settings.filterEnabled && !scheduleEvaluation.isPausedOutside
         }
 
         val driftProgress = computeDriftProgress(

@@ -82,6 +82,11 @@ class TvCapabilityDetector(private val context: Context) {
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
 
+    /** Android follows the light in the room by itself. Also true if the phone doesn't say. */
+    fun isAdaptiveBrightnessOn(): Boolean = runCatching {
+        Settings.System.getInt(appContext.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE)
+    }.getOrNull() != Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+
     fun setDarkRoomMonitoring(enabled: Boolean) {
         if (darkRoomMonitoring == enabled) return
         val lightSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_LIGHT)

@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.lumanight.tv.capabilities.isTvDevice
 import com.lumanight.tv.model.AutoLevel
 import com.lumanight.tv.service.NightFilterService
 import kotlinx.coroutines.flow.first
@@ -64,6 +65,12 @@ class QuickActionActivity : Activity() {
                     Toast.makeText(app, if (turnOn) "Automatic is on" else "Automatic is off", Toast.LENGTH_SHORT).show()
                 }
 
+                ACTION_QUICK_OUTSIDE -> if (!app.isTvDevice()) {
+                    val turnOn = !app.settingsRepository.settingsFlow.first().isOutside(System.currentTimeMillis())
+                    app.setOutside(turnOn)
+                    Toast.makeText(app, if (turnOn) "Outside mode is on" else "Outside mode is off", Toast.LENGTH_SHORT).show()
+                }
+
                 ACTION_QUICK_EXTRA_DIM -> app.setExtraDim(!app.settingsRepository.settingsFlow.first().extraDimEnabled)
 
                 else -> {
@@ -102,6 +109,7 @@ class QuickActionActivity : Activity() {
         const val ACTION_QUICK_TIMER = "com.lumanight.tv.action.QUICK_TIMER"
         const val ACTION_QUICK_AUTO = "com.lumanight.tv.action.QUICK_AUTO"
         const val ACTION_QUICK_EXTRA_DIM = "com.lumanight.tv.action.QUICK_EXTRA_DIM"
+        const val ACTION_QUICK_OUTSIDE = "com.lumanight.tv.action.QUICK_OUTSIDE"
         const val QUICK_TIMER_MINUTES = 30
         const val ACTION_QUICK_CYCLE_PRESET = "com.lumanight.tv.action.QUICK_CYCLE_PRESET"
     }

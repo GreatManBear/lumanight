@@ -6,6 +6,7 @@ import androidx.core.content.ContextCompat
 import com.lumanight.tv.audio.NightAudioController
 import com.lumanight.tv.audio.SleepSoundGenerator
 import com.lumanight.tv.audio.SoundDemo
+import com.lumanight.tv.capabilities.OutsideLight
 import com.lumanight.tv.capabilities.TvCapabilityDetector
 import com.lumanight.tv.capabilities.isTvDevice
 import com.lumanight.tv.data.SettingsRepository
@@ -41,6 +42,7 @@ class LumaNightApplication : Application() {
     val overlayManager: ScreenFilterOverlayManager by lazy { ScreenFilterOverlayManager(this) }
     val audioController: NightAudioController by lazy { NightAudioController(this) }
     val sleepSoundGenerator: SleepSoundGenerator by lazy { SleepSoundGenerator() }
+    val outsideLight: OutsideLight by lazy { OutsideLight(this) }
     val soundDemo: SoundDemo by lazy { SoundDemo(this, audioController, appScope) }
 
     /** Only in the GitHub edition. */
@@ -72,6 +74,7 @@ class LumaNightApplication : Application() {
      * overridden for now, so turning the filter off tonight doesn't cancel tomorrow.
      */
     suspend fun setFilterByHand(turnOn: Boolean) {
+        if (turnOn) endOutside()
         val settings = settingsRepository.settingsFlow.first()
         if (!turnOn && settings.extraDimEnabled) settingsRepository.setExtraDim(false)
         if (settings.isAutomatic) {
@@ -92,6 +95,7 @@ class LumaNightApplication : Application() {
 
     /** Much darker right now, for a bright page in a dark room. Switches the filter on when it is off. */
     suspend fun setExtraDim(turnOn: Boolean) {
+        if (turnOn) endOutside()
         val settings = settingsRepository.settingsFlow.first()
         val wasOn = evaluateNow(settings).effectiveEnabled
         if (turnOn) {
@@ -104,6 +108,17 @@ class LumaNightApplication : Application() {
             if (settings.extraDimTurnedFilterOn && !wouldBeOnAnyway && settings.driftStartEpochMillis == 0L) setFilterByHand(false)
         }
         settingsChanged()
+    }
+
+    /** Phones: full brightness without the filter for a while. Asking for the filter ends it early. */
+    suspend fun setOutside(turnOn: Boolean) {
+        val minutes = settingsRepository.settingsFlow.first().outsideMinutes
+        settingsRepository.setOutsideUntil(if (turnOn) System.currentTimeMillis() + minutes * 60_000L else 0L)
+        settingsChanged()
+    }
+
+    private suspend fun endOutside() {
+        if (settingsRepository.settingsFlow.first().outsideUntilEpochMillis != 0L) settingsRepository.setOutsideUntil(0L)
     }
 
     /**
@@ -206,6 +221,7 @@ class LumaNightApplication : Application() {
     /** Starts the sleep timer, turning the filter on first if it is off. */
     suspend fun startSleepTimer(minutes: Int) {
         if (minutes <= 0) return cancelSleepTimer()
+        endOutside()
         val wasOn = evaluateNow(settingsRepository.settingsFlow.first()).effectiveEnabled
         settingsRepository.startSleepDrift(minutes, System.currentTimeMillis(), turnedFilterOn = !wasOn)
         val settings = settingsRepository.settingsFlow.first()

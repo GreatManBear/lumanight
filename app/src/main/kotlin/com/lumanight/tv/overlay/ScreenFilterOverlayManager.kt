@@ -66,6 +66,7 @@ class ScreenFilterOverlayManager(private val context: Context) {
     private val brightnessPrefs = appContext.getSharedPreferences("lumanight_brightness", Context.MODE_PRIVATE)
     private var appliedBrightnessPercent: Int? = null
     private var writtenBrightness: Int? = null
+    private var brightPixel: View? = null
 
     /** True while the app compares pictures itself; the real filter would cover both halves. */
     var isPaused = false
@@ -229,8 +230,29 @@ class ScreenFilterOverlayManager(private val context: Context) {
         }
     }
 
+    /**
+     * Full screen brightness, through one invisible pixel that asks for it. Unlike the brightness setting this needs no
+     * further permission, and Android goes back to normal by itself if the app is ended.
+     */
+    fun setFullBrightness(on: Boolean) {
+        if (on && brightPixel == null && hasOverlayPermission()) {
+            val view = View(appContext)
+            val params = createFilterLayoutParams().apply {
+                width = 1
+                height = 1
+                alpha = OverlayColorMath.MAX_OVERLAY_ALPHA
+                screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+            }
+            runCatching { windowManager.addView(view, params) }.onSuccess { brightPixel = view }
+        } else if (!on) {
+            brightPixel?.let { view -> runCatching { windowManager.removeViewImmediate(view) } }
+            brightPixel = null
+        }
+    }
+
     fun removeOverlay() {
         hideFilter()
+        setFullBrightness(false)
         removeSleepCurtain()
         restoreSystemBrightnessIfSaved()
     }

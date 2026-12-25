@@ -64,6 +64,7 @@ fun phoneStatus(
             val end = evaluation.nextTransition?.takeIf { settings.scheduleEnabled && !evaluation.isOverridden }
             if (end != null) "On until ${formatTimeOfDay(context, end.hour * 60 + end.minute)}" else "On"
         }
+        evaluation.isPausedOutside -> "Waits until Outside mode ends"
         settings.darkRoomEnabled ->
             if (evaluation.isOverridden) "Off until the room has been bright" else "Turns on when the room is dark"
         settings.scheduleEnabled -> when {

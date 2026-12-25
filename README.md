@@ -19,7 +19,7 @@ If the test page says the app isn't available, try again later: access can take 
 
 ## What it does
 
-- **Auto Night Light on TV:** dims and warms the picture a little every night, in three strengths. Changes made by day are only previewed.
+- **Auto Night Light on TV:** dims and warms the picture a little every night, in three strengths. Changes made by day are only previewed. On Hisense TVs, switch LumaNight on under **Device Assistant > App Manager > Self-launched applications** first. These TVs otherwise stop it from starting by itself after they were off.
 - **Compare:** a split screen shows the picture with and without the filter.
 - **Night filter on phones and tablets:** Gentle, Medium or Strong, by hand, at set hours, from sunset to sunrise or when the room gets dark. Extra dim makes a bright page much darker for the moment.
 - **Outside mode on phones and tablets:** full brightness for the sun with one tap, and the filter waits. Ends by itself, or when you are back inside. In full sun it lets Android's adaptive brightness take over, which can go brighter than any app may ask for.

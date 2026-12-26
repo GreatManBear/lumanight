@@ -14,6 +14,8 @@ data class TvCapabilities(
     val supportsLoudnessEnhancer: Boolean = false,
     val supportsVirtualizer: Boolean = false,
     val supportsGlobalSession0Dsp: Boolean = false,
+    /** Apps can hand Dolby sound straight to the hardware, where no other app can change it. */
+    val playsDolbyDirectly: Boolean = false,
 ) {
     val supportsAnyDspEngine: Boolean
         get() = supportsDynamicsProcessing || supportsHardwareEqualizer || supportsLoudnessEnhancer

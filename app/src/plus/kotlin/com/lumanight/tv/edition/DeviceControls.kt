@@ -81,7 +81,7 @@ class DeviceControls(private val context: Context) : DeepControls {
             picture = PICTURE_KEYS.mapNotNull { (key, label) ->
                 readGlobal(key)?.toIntOrNull()?.let { PictureValue(key, label, it, beforeEdits.has(key)) }
             },
-            useNightLight = choices.getBoolean(NIGHT_LIGHT, false),
+            useNightLight = choices.getBoolean(NIGHT_LIGHT, true),
             useExtraDim = choices.getBoolean(EXTRA_DIM, false),
             lowerBacklight = choices.getBoolean(BACKLIGHT, false),
             backlightPercent = choices.getInt(BACKLIGHT_PERCENT, 60),

@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,6 +58,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import com.lumanight.tv.R
 import com.lumanight.tv.audio.DemoState
 import com.lumanight.tv.edition.Edition
+import com.lumanight.tv.edition.OtherEdition
 import com.lumanight.tv.model.AppSettings
 import com.lumanight.tv.model.AutoLevel
 import com.lumanight.tv.model.DriftEndAction
@@ -164,6 +166,7 @@ fun PhoneScreen(uiState: MainUiState, actions: PhoneActions) {
     var tab by rememberSaveable { mutableStateOf(PhoneTab.SCREEN) }
     var namingLook by rememberSaveable { mutableStateOf(false) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
+    var showCredits by rememberSaveable { mutableStateOf(false) }
     var comparing by rememberSaveable { mutableStateOf(false) }
 
     LifecycleStartEffect(comparing) {
@@ -182,6 +185,7 @@ fun PhoneScreen(uiState: MainUiState, actions: PhoneActions) {
         key(tab) {
             TabPage(tab.takeIf { it != PhoneTab.SCREEN }?.label ?: stringResource(R.string.app_name), Modifier.weight(1f)) { wide ->
                 if (!uiState.capabilities.hasOverlayPermission) PermissionCard(actions)
+                InstalledTwiceCard()
                 when (tab) {
                     PhoneTab.SCREEN -> Cards(
                         wide,
@@ -212,7 +216,7 @@ fun PhoneScreen(uiState: MainUiState, actions: PhoneActions) {
                         {
                             Edition.PhoneDeviceCard()
                             BatteryCard(actions)
-                            AboutCard(onPrivacy = { showPrivacy = true })
+                            AboutCard(onPrivacy = { showPrivacy = true }, onCredits = { showCredits = true })
                         },
                     )
                 }
@@ -244,7 +248,8 @@ fun PhoneScreen(uiState: MainUiState, actions: PhoneActions) {
             onDismiss = { namingLook = false },
         )
     }
-    if (showPrivacy) PrivacyDialog(onClose = { showPrivacy = false })
+    if (showPrivacy) TextDialog("Privacy policy", stringResource(R.string.privacy_policy_text)) { showPrivacy = false }
+    if (showCredits) TextDialog("Sounds by", stringResource(R.string.sound_credits)) { showCredits = false }
 }
 
 @Composable
@@ -328,6 +333,7 @@ private fun FilterCard(uiState: MainUiState, actions: PhoneActions, onCompare: (
         }
         PercentSlider("Dim", settings.dimPercent, 0, AppSettings.MAX_DIM_PERCENT, allowed, actions.onDimChange)
         PercentSlider("Warmth", settings.warmthPercent, 0, AppSettings.MAX_WARMTH_PERCENT, allowed, actions.onWarmthChange)
+        if (settings.warmthPercent > 0) Caption("Warmth also colors black a little. Android's own Night Light doesn't: it's in Settings, under Display.")
         if (settings.isAutomatic && !isOn) Caption("You'll see changes the next time the filter turns on.")
         SwitchRow(
             title = "Extra dim",
@@ -552,7 +558,7 @@ private fun NightSoundCard(uiState: MainUiState, actions: PhoneActions) {
     PhoneCard {
         SwitchRow(
             title = "Night sound",
-            subtitle = "While the filter is on, quiet voices come up and loud scenes come down. Works in apps that allow it.",
+            subtitle = "While the filter is on, yelling, sirens and bangs stay close to normal talking. Works in apps that allow it.",
             checked = uiState.settings.nightSoundEnabled,
             onChange = actions.onNightSoundChange,
         )
@@ -601,7 +607,7 @@ private fun PhoneCompare(uiState: MainUiState, actions: PhoneActions, onDone: ()
 @Composable
 private fun SleepSoundCard(settings: AppSettings, actions: PhoneActions) = PhoneCard {
     val sound = if (settings.autoAmbientBedEnabled) SleepNoiseMode.fromId(settings.sleepNoiseModeId) else SleepNoiseMode.OFF
-    CardTitle("Sleep sound", "Plays quietly while the filter is on. Tap one to hear it.")
+    CardTitle("Sleep sound", "Real recordings, played quietly while the filter is on. Tap one to hear it.")
     Segments(SleepNoiseMode.entries, sound, SleepNoiseMode::label, actions.onNoiseChange, perRow = 3)
     if (sound != SleepNoiseMode.OFF) {
         PercentSlider(
@@ -660,13 +666,25 @@ private fun ShortcutsCard(actions: PhoneActions) {
 }
 
 @Composable
+private fun InstalledTwiceCard() {
+    val context = LocalContext.current
+    // Asked again after coming back from the page where one of them can be removed.
+    val twice by produceState(false) { while (true) { value = OtherEdition.isInstalled(context); delay(2_000L) } }
+    if (!twice) return
+    PhoneCard {
+        CardTitle(OtherEdition.TITLE, OtherEdition.TEXT)
+        FilledTonalButton(onClick = { OtherEdition.openInfo(context) }) { Text("Open the other one's info") }
+    }
+}
+
+@Composable
 private fun BatteryCard(actions: PhoneActions) = PhoneCard {
     CardTitle("Filter turns itself off?", "Set battery use to Unrestricted in the app's settings")
     FilledTonalButton(onClick = actions.onOpenBatterySettings) { Text("Open app settings") }
 }
 
 @Composable
-private fun AboutCard(onPrivacy: () -> Unit) {
+private fun AboutCard(onPrivacy: () -> Unit, onCredits: () -> Unit) {
     val context = LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() }
     Row(
@@ -675,7 +693,10 @@ private fun AboutCard(onPrivacy: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Caption("${stringResource(R.string.app_name)} ${version.orEmpty()}")
-        TextButton(onClick = onPrivacy) { Text("Privacy") }
+        Row {
+            TextButton(onClick = onCredits) { Text("Credits") }
+            TextButton(onClick = onPrivacy) { Text("Privacy") }
+        }
     }
 }
 
@@ -753,9 +774,9 @@ private fun NameLookDialog(suggestion: String, onSave: (String) -> Unit, onDismi
 }
 
 @Composable
-private fun PrivacyDialog(onClose: () -> Unit) = AlertDialog(
+private fun TextDialog(title: String, text: String, onClose: () -> Unit) = AlertDialog(
     onDismissRequest = onClose,
-    title = { Text("Privacy policy") },
-    text = { Text(stringResource(R.string.privacy_policy_text), modifier = Modifier.verticalScroll(rememberScrollState())) },
+    title = { Text(title) },
+    text = { Text(text, modifier = Modifier.verticalScroll(rememberScrollState())) },
     confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
 )

@@ -20,11 +20,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
-    <!-- The sound demo lets the installed voice say two lines. -->
+    <!-- To warn when both editions are installed, because their filters would add up. -->
     <queries>
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
-        </intent>
+        <package android:name="com.lumanight.tv" />
+        <package android:name="com.lumanight.tv.plus" />
     </queries>
 
     <application

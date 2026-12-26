@@ -46,11 +46,11 @@ class HandheldDefaultsTest {
     }
 
     @Test
-    fun phoneDefaults_onlyDimAndTint() {
+    fun phoneDefaults_onlyDim() {
         val state = resolve(AppSettings.handheldDefaults().copy(filterEnabled = true))
         assertTrue(state.isFilterActive)
-        assertEquals(5, state.dimPercent)
-        assertEquals(15, state.warmthPercent)
+        assertEquals(15, state.dimPercent)
+        assertEquals(0, state.warmthPercent)
         assertFalse(state.audioConfig.dspEnabled)
         assertNull(state.targetVolumeCapPercent)
         assertEquals(SleepNoiseMode.OFF, state.noiseBedMode)
@@ -92,8 +92,8 @@ class HandheldDefaultsTest {
     }
 
     @Test
-    fun sleepSound_isPartOfTheTvNightButNeverOfAPhoneByDefault() {
-        assertEquals(SleepNoiseMode.SOFT_RAIN, resolve(AppSettings(scheduleEnabled = true)).noiseBedMode)
+    fun sleepSound_neverStartsByItself() {
+        assertEquals(SleepNoiseMode.OFF, resolve(AppSettings(scheduleEnabled = true)).noiseBedMode)
         val phone = AppSettings.handheldDefaults().copy(scheduleEnabled = true)
         assertEquals(SleepNoiseMode.OFF, resolve(phone).noiseBedMode)
     }

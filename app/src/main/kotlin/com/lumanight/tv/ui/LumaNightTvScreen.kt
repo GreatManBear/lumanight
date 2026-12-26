@@ -62,8 +62,10 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import com.lumanight.tv.LumaNightApplication
 import com.lumanight.tv.Preview
 import com.lumanight.tv.audio.DemoState
+import com.lumanight.tv.capabilities.TvBrandAdvisor
 import com.lumanight.tv.edition.Edition
 import com.lumanight.tv.R
+import com.lumanight.tv.edition.OtherEdition
 import com.lumanight.tv.model.AppSettings
 import com.lumanight.tv.model.AutoLevel
 import com.lumanight.tv.model.DriftEndAction
@@ -394,6 +396,7 @@ private fun TonightPage(uiState: MainUiState, actions: TvActions, firstFocus: Fo
     val resolved = uiState.resolvedState
     val isOn = resolved.isFilterActive
     val context = LocalContext.current
+    val installedTwice = remember(uiState.now.toLocalTime().minute) { OtherEdition.isInstalled(context) }
 
     BigSwitch(
         title = "Auto Night Light",
@@ -406,6 +409,7 @@ private fun TonightPage(uiState: MainUiState, actions: TvActions, firstFocus: Fo
         onClick = { actions.onAutoNightChange(!settings.isAutomatic) },
         modifier = Modifier.focusRequester(firstFocus),
     )
+    if (installedTwice) HelpCard(OtherEdition.TITLE, OtherEdition.TEXT, "Open App Info") { OtherEdition.openInfo(context) }
     TvChoiceGrid(items = AutoLevel.entries, columns = 3, spacing = 12) { level, mod ->
         TvLevelCard(
             level = level,
@@ -482,9 +486,9 @@ private fun SleepSoundCard(settings: AppSettings, actions: TvActions) {
     TvSectionCard {
         TvCardText(
             title = "Sleep Sound",
-            subtitle = "Plays quietly under your show at night",
+            subtitle = "Real recordings, played quietly under your show at night",
         )
-        TvChoiceGrid(items = SleepNoiseMode.entries, columns = 5, spacing = 8) { mode, mod ->
+        TvChoiceGrid(items = SleepNoiseMode.entries, columns = 3, spacing = 8) { mode, mod ->
             TvActionButton(
                 text = mode.label,
                 selected = chosen == mode,
@@ -743,6 +747,7 @@ private fun PicturePage(uiState: MainUiState, actions: TvActions) {
     )
     TvStepperBar(
         label = "Warmth",
+        subtitle = "Also colors black a little. For true black, set your TV's own color temperature to Warm instead.",
         value = warmth,
         minValue = 0,
         maxValue = AppSettings.MAX_WARMTH_PERCENT,
@@ -836,7 +841,7 @@ private fun SoundPage(uiState: MainUiState, actions: TvActions) {
     TvToggleRow(
         title = "Night Sound",
         subtitle = if (caps.supportsAnyDspEngine) {
-            "Quiet voices come up, loud scenes come down. Works in apps that allow it."
+            "Yelling, sirens and bangs stay close to normal talking, and quiet voices come up."
         } else {
             "This TV doesn't let apps change the sound. Lowering the volume still works."
         },
@@ -859,6 +864,15 @@ private fun SoundPage(uiState: MainUiState, actions: TvActions) {
         }
     }
 
+    if (nightSoundOn && caps.playsDolbyDirectly) {
+        Text(
+            "Works with most apps, such as YouTube. Films in Dolby 5.1 skip it: in Netflix, pick an audio language without \"5.1\".",
+            style = MaterialTheme.typography.bodyMedium,
+            color = LumaColors.MutedSlate,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+
     if (caps.supportsAnyDspEngine) {
         TvSectionCard {
             val demo = uiState.soundDemo
@@ -873,7 +887,7 @@ private fun SoundPage(uiState: MainUiState, actions: TvActions) {
             TvCardText(
                 "Hear the Difference",
                 when (demo) {
-                    DemoState.OFF -> "A short film scene: quiet voices, then a bang. First without Night Sound, then with it."
+                    DemoState.OFF -> "A scene from the film Sintel: quiet voices, then a dragon. First without Night Sound, then with it."
                     DemoState.LOADING -> "Getting ready..."
                     DemoState.WITHOUT -> "Playing without Night Sound"
                     DemoState.WITH -> "Playing with Night Sound"
@@ -932,9 +946,9 @@ private fun SoundPage(uiState: MainUiState, actions: TvActions) {
 }
 
 private val soundStyles = listOf(
-    Triple(SoundProfilePreset.BALANCED_NIGHT, "Balanced", "A little calmer, still natural"),
+    Triple(SoundProfilePreset.BALANCED_NIGHT, "Balanced", "Loud scenes come down, still natural"),
     Triple(SoundProfilePreset.CLEAR_DIALOGUE, "Voices", "Speech first"),
-    Triple(SoundProfilePreset.SLEEP_WHISPER, "Sleep", "Very even and soft, for falling asleep"),
+    Triple(SoundProfilePreset.SLEEP_WHISPER, "Sleep", "Holds yelling, sirens and bangs at talking level, so nothing wakes you"),
     Triple(SoundProfilePreset.APARTMENT_NO_BASS, "Less Bass", "For thin walls and neighbors"),
 )
 
@@ -1014,6 +1028,15 @@ private fun HelpPage(uiState: MainUiState, actions: TvActions, onShowPrivacyPoli
         "Open Setting",
         actions.onRequestOverlay,
     )
+    if (remember { TvBrandAdvisor.blocksSelfStart() }) {
+        TvSectionCard {
+            TvCardText(
+                "Doesn't Start After the TV Was Off?",
+                "Hisense blocks apps from starting by themselves. Open Device Assistant > App Manager > " +
+                    "Self-launched applications and switch LumaNight on. It counts from the next restart.",
+            )
+        }
+    }
     HelpCard(
         "Dark Clock Screensaver",
         "A dim clock instead of bright photos when you pause for a while.",
@@ -1033,6 +1056,7 @@ private fun HelpPage(uiState: MainUiState, actions: TvActions, onShowPrivacyPoli
                 "for on and off, black screen, sleep timer or next strength.",
         )
     }
+    TvSectionCard { TvCardText("Sounds By", stringResource(R.string.sound_credits)) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         TvActionButton(text = "Privacy Policy", onClick = onShowPrivacyPolicy)
         TvActionButton(text = "Can't Find the Permission?", onClick = actions.onOpenHelp)

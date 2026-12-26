@@ -55,12 +55,10 @@ class OverlayColorMathTest {
     }
 
     @Test
-    fun autoLevels_keepBlackNearlyBlack() {
+    fun autoLevels_keepBlackBlack_andGrayGray() {
         for (level in AutoLevel.entries) {
-            val black = seen(0, level.dimPercent, level.warmthPercent)
-            assertTrue("$level lifts black to $black", black[0] <= 21 && black[1] <= 11 && black[2] == 0f)
-            val white = seen(255, level.dimPercent, level.warmthPercent)
-            assertTrue("$level white $white", white[2] > white[0] * 0.85f)
+            assertEquals(listOf(0f, 0f, 0f), seen(0, level.dimPercent, level.warmthPercent))
+            assertEquals(1, seen(200, level.dimPercent, level.warmthPercent).toSet().size)
         }
     }
 }

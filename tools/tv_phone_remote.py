@@ -34,7 +34,7 @@ try:
     check(get()['status'] == 'Off' and get()['allowed'], 'state is read')
     check(put('auto', 1)['status'].startswith('Ready. Starts softly at'), 'auto can be switched on, and waits for the night')
     wait_overlays(0, 'nothing on screen by day')
-    check(put('level', 'auto_3')['dim'] == 20, 'strength changes'); wait_overlays(1, 'and is previewed'); time.sleep(8); wait_overlays(0, 'then the picture goes back')
+    check(put('level', 'auto_3')['dim'] == 40, 'strength changes'); wait_overlays(1, 'and is previewed'); time.sleep(8); wait_overlays(0, 'then the picture goes back')
     s = put('dim', 30); check((s['dim'], s['level']) == (30, ''), 'own level')
     check(put('sound', 'ocean')['sound'] == 'ocean', 'sleep sound'); check(put('start', 1320)['start'] == 1320, 'start time')
     put('on', 1); wait_overlays(1, 'turn on now'); put('black', 1); wait_overlays(2, 'black screen on'); put('black', 0); wait_overlays(1, 'black screen off')

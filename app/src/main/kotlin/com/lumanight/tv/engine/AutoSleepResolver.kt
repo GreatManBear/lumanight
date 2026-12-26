@@ -140,7 +140,6 @@ object AutoSleepResolver {
             !settings.autoAmbientBedEnabled -> SleepNoiseMode.OFF
             // For falling asleep, not for the soft evening before it. It fades away with the gentle wake-up.
             settings.isAutomatic && scheduleEvaluation.phase == SchedulePhase.EVENING -> SleepNoiseMode.OFF
-            configuredNoiseMode == SleepNoiseMode.OFF -> SleepNoiseMode.SOFT_RAIN
             else -> configuredNoiseMode
         }
 

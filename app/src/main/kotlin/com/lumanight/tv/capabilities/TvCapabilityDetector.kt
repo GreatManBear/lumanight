@@ -6,6 +6,9 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioDeviceCallback
+import android.media.AudioTrack
+import android.media.AudioFormat
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.audiofx.AudioEffect
@@ -145,11 +148,26 @@ class TvCapabilityDetector(private val context: Context) {
             supportsLoudnessEnhancer = dsp.supportsLoudnessEnhancer,
             supportsVirtualizer = dsp.supportsVirtualizer,
             supportsGlobalSession0Dsp = dsp.supportsGlobalSession0Dsp,
+            playsDolbyDirectly = playsDolbyDirectly(),
         )
 
         _capabilitiesFlow.value = snapshot
         return snapshot
     }
+
+    @Suppress("DEPRECATION")
+    private fun playsDolbyDirectly(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && runCatching {
+        val film = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+            .build()
+        val dolby = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_E_AC3)
+            .setSampleRate(48_000)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_5POINT1)
+            .build()
+        AudioTrack.isDirectPlaybackSupported(dolby, film)
+    }.getOrDefault(false)
 
     fun setAudioMonitoringEnabled(enabled: Boolean) {
         if (monitoringEnabled == enabled) return

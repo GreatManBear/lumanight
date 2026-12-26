@@ -2,12 +2,15 @@ package com.lumanight.tv.capabilities
 
 import android.os.Build
 
-/** Where each TV brand hides the "Display over other apps" setting. */
+/** What is different on some TV brands. */
 object TvBrandAdvisor {
 
-    fun overlayMenuPath(): String = overlayMenuPath(
-        listOf(Build.MANUFACTURER, Build.BRAND, Build.MODEL, Build.DEVICE, Build.PRODUCT).joinToString(" "),
-    )
+    private val thisDevice = listOf(Build.MANUFACTURER, Build.BRAND, Build.MODEL, Build.DEVICE, Build.PRODUCT).joinToString(" ")
+
+    fun overlayMenuPath(): String = overlayMenuPath(thisDevice)
+
+    /** Hisense stops every installed app from starting by itself after the TV was off, unless it is on a list. */
+    fun blocksSelfStart(deviceNames: String = thisDevice): Boolean = "hisense" in deviceNames.lowercase()
 
     fun overlayMenuPath(deviceNames: String): String {
         val names = deviceNames.lowercase()

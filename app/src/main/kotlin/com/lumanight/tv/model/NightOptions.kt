@@ -1,7 +1,7 @@
 package com.lumanight.tv.model
 
 /**
- * How strong a night is. Modelled on a phone's night light: a warmer picture, little dimming, black stays nearly black.
+ * How strong a night is. They only dim, because a layer over the screen can't warm the picture without also coloring black.
  */
 enum class AutoLevel(
     val id: String,
@@ -11,9 +11,9 @@ enum class AutoLevel(
     val warmthPercent: Int,
     val nightVolumePercent: Int,
 ) {
-    GENTLE("auto_1", "Auto 1", "Gentle", 5, 15, 35),
-    MEDIUM("auto_2", "Auto 2", "Medium", 10, 25, 28),
-    STRONG("auto_3", "Auto 3", "Strong", 20, 35, 20);
+    GENTLE("auto_1", "Auto 1", "Gentle", 15, 0, 35),
+    MEDIUM("auto_2", "Auto 2", "Medium", 25, 0, 28),
+    STRONG("auto_3", "Auto 3", "Strong", 40, 0, 20);
 
     companion object {
         fun fromId(id: String): AutoLevel = entries.firstOrNull { it.id == id } ?: GENTLE
@@ -27,10 +27,10 @@ enum class CompressionStrength(
     val thresholdDb: Float,
 ) {
     OFF("off", "Off (1:1)", 1.0f, 0f),
-    LIGHT("light", "Light (2:1)", 2.0f, -34f),
-    MEDIUM("medium", "Medium (2.5:1)", 2.5f, -38f),
-    HEAVY_SLEEP("heavy_sleep", "Heavy Sleep (5:1)", 5.0f, -42f),
-    MAX_LEVELER("max_leveler", "Broadcast Leveler (8:1)", 8.0f, -44f);
+    LIGHT("light", "Light (2.5:1)", 2.5f, -38f),
+    MEDIUM("medium", "Medium (4:1)", 4.0f, -42f),
+    HEAVY_SLEEP("heavy_sleep", "Strong (10:1)", 10.0f, -52f),
+    MAX_LEVELER("max_leveler", "Strongest (14:1)", 14.0f, -54f);
 
     companion object {
         fun fromId(id: String): CompressionStrength =
@@ -55,39 +55,39 @@ enum class SoundProfilePreset(
         id = "sleep_whisper",
         title = "Sleep Whisper",
         subtitle = "Heavy explosion limiter • Bass & harsh treble cut • Soft clear voices",
-        subBassCutDb = -10,
+        subBassCutDb = -12,
         lowMidDb = -2,
-        dialogueClarityDb = 4,
-        trebleSoftenDb = -5,
+        dialogueClarityDb = 1,
+        trebleSoftenDb = -8,
         compression = CompressionStrength.HEAVY_SLEEP,
-        limiterCeilingDb = -6,
-        makeupGainDb = 12,
+        limiterCeilingDb = -14,
+        makeupGainDb = 22,
         narrowSoundstage = true,
     ),
     BALANCED_NIGHT(
         id = "balanced_night",
         title = "Balanced Night",
         subtitle = "Moderate compression • Gentle bass cut • Natural tone",
-        subBassCutDb = -6,
-        lowMidDb = -1,
-        dialogueClarityDb = 3,
-        trebleSoftenDb = -2,
+        subBassCutDb = -8,
+        lowMidDb = -2,
+        dialogueClarityDb = 2,
+        trebleSoftenDb = -4,
         compression = CompressionStrength.MEDIUM,
-        limiterCeilingDb = -3,
-        makeupGainDb = 11,
+        limiterCeilingDb = -8,
+        makeupGainDb = 17,
         narrowSoundstage = false,
     ),
     CLEAR_DIALOGUE(
         id = "clear_dialogue",
         title = "Dialogue Booster",
         subtitle = "Lifts speech frequencies without darkening treble",
-        subBassCutDb = -4,
-        lowMidDb = -2,
-        dialogueClarityDb = 6,
-        trebleSoftenDb = 0,
+        subBassCutDb = -9,
+        lowMidDb = -4,
+        dialogueClarityDb = 4,
+        trebleSoftenDb = -2,
         compression = CompressionStrength.MEDIUM,
-        limiterCeilingDb = -2,
-        makeupGainDb = 14,
+        limiterCeilingDb = -6,
+        makeupGainDb = 20,
         narrowSoundstage = false,
     ),
     APARTMENT_NO_BASS(
@@ -95,25 +95,25 @@ enum class SoundProfilePreset(
         title = "Zero-Bass Apartment",
         subtitle = "Aggressive sub-bass roll-off so walls never vibrate",
         subBassCutDb = -15,
-        lowMidDb = -4,
-        dialogueClarityDb = 3,
-        trebleSoftenDb = -2,
+        lowMidDb = -5,
+        dialogueClarityDb = 2,
+        trebleSoftenDb = -4,
         compression = CompressionStrength.MEDIUM,
-        limiterCeilingDb = -4,
-        makeupGainDb = 12,
+        limiterCeilingDb = -8,
+        makeupGainDb = 17,
         narrowSoundstage = true,
     ),
     CUSTOM_DSP(
         id = "custom_dsp",
         title = "Custom Advanced",
         subtitle = "Your dialed EQ, compressor & limiter values",
-        subBassCutDb = -6,
+        subBassCutDb = -8,
         lowMidDb = -2,
-        dialogueClarityDb = 4,
-        trebleSoftenDb = -3,
+        dialogueClarityDb = 2,
+        trebleSoftenDb = -4,
         compression = CompressionStrength.MEDIUM,
-        limiterCeilingDb = -4,
-        makeupGainDb = 11,
+        limiterCeilingDb = -8,
+        makeupGainDb = 17,
         narrowSoundstage = false,
     );
 
@@ -138,7 +138,8 @@ enum class SleepNoiseMode(val id: String, val label: String) {
     SOFT_RAIN("soft_rain", "Rain"),
     OCEAN("ocean", "Ocean Waves"),
     FIREPLACE("fireplace", "Fireplace"),
-    BROWN_NOISE("brown_noise", "Deep Hum");
+    STREAM("stream", "Stream"),
+    BROWN_NOISE("brown_noise", "Brown Noise");
 
     companion object {
         fun fromId(id: String): SleepNoiseMode = entries.firstOrNull { it.id == id } ?: OFF

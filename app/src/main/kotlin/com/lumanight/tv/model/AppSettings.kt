@@ -51,7 +51,7 @@ data class AppSettings(
     val autoLevelId: String = AutoLevel.GENTLE.id,
     val autoNightSoundEnabled: Boolean = true,
     val autoVolumeDriftEnabled: Boolean = true,
-    val autoAmbientBedEnabled: Boolean = true,
+    val autoAmbientBedEnabled: Boolean = false,
 
     // Sleep Drift Timer
     val driftDurationMinutes: Int = DEFAULT_DRIFT_DURATION_MINUTES,
@@ -81,7 +81,7 @@ data class AppSettings(
     val makeupGainDb: Int = SoundProfilePreset.BALANCED_NIGHT.makeupGainDb,
     val calmNarrowSoundstage: Boolean = SoundProfilePreset.BALANCED_NIGHT.narrowSoundstage,
     val sleepWhisperVolumePercent: Int = DEFAULT_SLEEP_WHISPER_VOLUME_PERCENT,
-    val sleepNoiseModeId: String = SleepNoiseMode.SOFT_RAIN.id,
+    val sleepNoiseModeId: String = SleepNoiseMode.OFF.id,
     val sleepNoiseLevelPercent: Int = DEFAULT_SLEEP_NOISE_LEVEL_PERCENT,
 
     /** TV: a page on the home network where a phone can change these settings. */
@@ -168,10 +168,10 @@ data class AppSettings(
         const val MAX_DIALOGUE_DB = 8
         const val MIN_TREBLE_DB = -12
         const val MAX_TREBLE_DB = 2
-        const val MIN_LIMITER_DB = -12
+        const val MIN_LIMITER_DB = -18
         const val MAX_LIMITER_DB = -1
         const val MIN_MAKEUP_DB = 0
-        const val MAX_MAKEUP_DB = 14
+        const val MAX_MAKEUP_DB = 24
 
         const val MIN_NOISE_LEVEL_PERCENT = 5
         const val MAX_NOISE_LEVEL_PERCENT = 60
@@ -184,7 +184,7 @@ data class AppSettings(
         const val DEFAULT_DRIFT_DURATION_MINUTES = 60
         const val DEFAULT_SYSTEM_BRIGHTNESS_PERCENT = 20
         const val DEFAULT_SLEEP_WHISPER_VOLUME_PERCENT = 9
-        const val DEFAULT_SLEEP_NOISE_LEVEL_PERCENT = 15
+        const val DEFAULT_SLEEP_NOISE_LEVEL_PERCENT = 20
 
         /** Phones start with everything off. Dim and warmth are only the levels the main switch will use. */
         fun handheldDefaults(): AppSettings = AppSettings(
@@ -194,9 +194,7 @@ data class AppSettings(
             autoModeEnabled = false,
             autoNightSoundEnabled = false,
             autoVolumeDriftEnabled = false,
-            autoAmbientBedEnabled = false,
             darkClockOnCurtain = false,
-            sleepNoiseModeId = SleepNoiseMode.OFF.id,
             isHandheld = true,
         )
 

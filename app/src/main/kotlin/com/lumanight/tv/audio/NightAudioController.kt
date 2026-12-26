@@ -210,6 +210,10 @@ class NightAudioController(context: Context) {
         updateAttachedSessionCount()
     }
 
+    /** How much the app's own sleep sound is raised when it goes through the mix of everything. */
+    val ownSoundLiftDb: Int
+        get() = latestConfig?.makeupGainDb?.takeIf { activeDpEffects.containsKey(0) } ?: 0
+
     fun releaseAllEffects() {
         releaseSessionsMatching { true }
         updateAttachedSessionCount()
@@ -335,22 +339,25 @@ class NightAudioController(context: Context) {
         }
 
     /**
-     * Bass, voices and highs are leveled separately, so an explosion no longer pulls the voices down with it.
-     * The threshold sits near quiet film speech: speech is lifted by the makeup gain, and whatever is louder than
-     * that is held back more the louder it gets. Bass and highs get no lift.
+     * Holds everything near one level. The threshold lies below quiet film speech, so talking is lifted by the makeup gain
+     * and whatever is louder is held back more the louder it gets. Yelling, sirens and screams have their strength between
+     * 1 and 5 kHz, where hearing is sharpest, so that band is held the hardest. Bass is held on its own and gets little
+     * lift, so an explosion doesn't pull the voices down with it.
      */
     private fun buildMbc(config: ResolvedAudioConfig): DynamicsProcessing.Mbc {
         val active = config.compression != CompressionStrength.OFF
         val ratio = config.compression.ratio
         val threshold = config.compression.thresholdDb
+        val makeup = config.makeupGainDb.toFloat()
         fun band(edgeHz: Float, attackMs: Float, releaseMs: Float, ratio: Float, threshold: Float, gainDb: Float) =
             DynamicsProcessing.MbcBand(
                 active, edgeHz, attackMs, releaseMs, ratio, threshold, 10f, -62f, 1.5f, 0f, if (active) gainDb else 0f,
             )
         return DynamicsProcessing.Mbc(true, active, MBC_BANDS).apply {
-            setBand(0, band(200f, 6f, 320f, ratio * 1.5f, threshold + 6f, 0f))
-            setBand(1, band(VOICE_EDGE_HZ, 3f, 220f, ratio, threshold, config.makeupGainDb.toFloat()))
-            setBand(2, band(TOP_EDGE_HZ, 2f, 140f, ratio, threshold, config.makeupGainDb / 3f))
+            setBand(0, band(200f, 5f, 500f, ratio * 1.5f, threshold + 6f, 0f))
+            setBand(1, band(SHARP_EDGE_HZ, 2f, 400f, ratio, threshold, makeup))
+            setBand(2, band(VOICE_EDGE_HZ, 2f, 400f, ratio * 1.6f, threshold - 1f, makeup - 1f))
+            setBand(3, band(TOP_EDGE_HZ, 2f, 250f, ratio, threshold, makeup / 3f))
         }
     }
 
@@ -409,6 +416,7 @@ class NightAudioController(context: Context) {
         const val BASS_EDGE_HZ = 140f
         const val VOICE_EDGE_HZ = 5_000f
         const val TOP_EDGE_HZ = 20_000f
-        const val MBC_BANDS = 3
+        const val SHARP_EDGE_HZ = 900f
+        const val MBC_BANDS = 4
     }
 }

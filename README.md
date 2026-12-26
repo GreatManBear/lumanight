@@ -19,7 +19,7 @@ If the test page says the app isn't available, try again later: access can take 
 
 ## What it does
 
-- **Auto Night Light on TV:** dims and warms the picture a little every night, in three strengths. Changes made by day are only previewed. On Hisense TVs, switch LumaNight on under **Device Assistant > App Manager > Self-launched applications** first. These TVs otherwise stop it from starting by itself after they were off.
+- **Auto Night Light on TV:** dims the picture a little every night, in three strengths. Black stays black. Changes made by day are only previewed. On Hisense TVs, switch LumaNight on under **Device Assistant > App Manager > Self-launched applications** first. These TVs otherwise stop it from starting by itself after they were off.
 - **Compare:** a split screen shows the picture with and without the filter.
 - **Night filter on phones and tablets:** Gentle, Medium or Strong, by hand, at set hours, from sunset to sunrise or when the room gets dark. Extra dim makes a bright page much darker for the moment.
 - **Outside mode on phones and tablets:** full brightness for the sun with one tap, and the filter waits. Ends by itself, or when you are back inside. In full sun it lets Android's adaptive brightness take over, which can go brighter than any app may ask for.
@@ -27,9 +27,9 @@ If the test page says the app isn't available, try again later: access can take 
 - **No notifications:** LumaNight never asks to send them.
 - **Schedule:** the same hours every night, different hours per night, or sunset to sunrise without using your location.
 - **Sleep timer:** slowly gets darker and quieter, then shows a black screen and can pause what's playing.
-- **Night Sound:** softens loud bangs and brings voices forward, with a short demo to hear the difference.
+- **Night Sound:** keeps yelling, sirens and explosions close to the level of normal talking and lifts quiet voices, so a show doesn't wake anyone. The **Sleep** style holds them the hardest, and a short film demo lets you hear the difference. Works with YouTube and most apps; Dolby 5.1 films usually skip it.
 - **Black screen:** hides the picture while the sound keeps playing.
-- **Sleep sounds:** rain, ocean, fireplace or a deep hum.
+- **Sleep sounds:** real recordings of rain, ocean waves, a fireplace and a stream, or brown noise. Off until you pick one. [Credits](SOUND-CREDITS.md)
 - **Phone Remote on TV:** change the settings from a phone's browser on your home network. It is off by default and needs the code shown on the TV.
 
 ![Compare: the picture without and with the filter](docs/tv-compare.png)

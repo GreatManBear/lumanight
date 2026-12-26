@@ -52,20 +52,23 @@ internal class OldSettingsMigration(private val isTv: Boolean) : DataMigration<P
 
         if (before < 2 && isTv) leaveSleepStyle(prefs)
         if (prefs[stringPreferencesKey("color_spectrum_mode_id")] == "neutral_dim") prefs[keys.WARMTH_PERCENT] = 0
-        if (before < 4) softenReadyMadeLevels(prefs)
+        if (before < 5) updateReadyMadeChoices(prefs, before)
         return prefs
     }
 
-    /** 1.6.0 made every strength softer. The sound styles changed as well, so their old stored values must go. */
-    private fun softenReadyMadeLevels(prefs: MutablePreferences) {
+    /**
+     * 1.6.0 made every strength softer and 1.9.0 stopped tinting. The sound styles changed as well, so their old stored
+     * values must go. Levels and sounds that a person mixed themselves stay as they are.
+     */
+    private fun updateReadyMadeChoices(prefs: MutablePreferences, before: Int) {
         val keys = SettingsRepository.Keys
-        val softer = mapOf((10 to 25) to AutoLevel.GENTLE, (20 to 35) to AutoLevel.MEDIUM, (32 to 45) to AutoLevel.STRONG)
-        softer[prefs[keys.DIM_PERCENT] to prefs[keys.WARMTH_PERCENT]]?.let {
+        val readyMade = if (before < 4) listOf(10 to 25, 20 to 35, 32 to 45) else listOf(5 to 15, 10 to 25, 20 to 35)
+        readyMade.zip(AutoLevel.entries).toMap()[prefs[keys.DIM_PERCENT] to prefs[keys.WARMTH_PERCENT]]?.let {
             prefs[keys.DIM_PERCENT] = it.dimPercent
             prefs[keys.WARMTH_PERCENT] = it.warmthPercent
         }
         val softerVolume = mapOf(30 to AutoLevel.GENTLE, 22 to AutoLevel.MEDIUM, 15 to AutoLevel.STRONG)
-        if (isTv) softerVolume[prefs[keys.NIGHT_VOLUME_PERCENT]]?.let { prefs[keys.NIGHT_VOLUME_PERCENT] = it.nightVolumePercent }
+        if (isTv && before < 4) softerVolume[prefs[keys.NIGHT_VOLUME_PERCENT]]?.let { prefs[keys.NIGHT_VOLUME_PERCENT] = it.nightVolumePercent }
         val style = SoundProfilePreset.fromId(prefs[keys.SOUND_PROFILE_PRESET_ID] ?: SoundProfilePreset.BALANCED_NIGHT.id)
         if (style != SoundProfilePreset.CUSTOM_DSP) SettingsRepository.writeSoundValues(prefs, style)
     }
@@ -88,7 +91,7 @@ internal class OldSettingsMigration(private val isTv: Boolean) : DataMigration<P
     override suspend fun cleanUp() = Unit
 
     private companion object {
-        const val VERSION = 4
+        const val VERSION = 5
     }
 }
 

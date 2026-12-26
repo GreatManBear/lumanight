@@ -72,6 +72,6 @@ fun phoneStatus(
             evaluation.isOverridden -> "Off for now. Back $next"
             else -> "Turns on $next"
         }
-        else -> "A softer, warmer screen in every app"
+        else -> "A softer screen in every app"
     }
 }

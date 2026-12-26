@@ -6,6 +6,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import com.lumanight.tv.R
 import com.lumanight.tv.engine.ResolvedAudioConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,8 +20,9 @@ import kotlinx.coroutines.withContext
 enum class DemoState { OFF, LOADING, WITHOUT, WITH }
 
 /**
- * Plays [DemoScene] over and over, first without Night Sound and then with it, through the very same effect that films
- * get at night. Ends by itself.
+ * Plays a short film scene over and over, first without Night Sound and then with it, through the very same effect that
+ * films get at night. Ends by itself. The scene is from Sintel, (c) Blender Foundation, CC BY 3.0: quiet voices that are cut
+ * short by a dragon, at the levels they have in the film.
  */
 class SoundDemo(private val context: Context, private val controller: NightAudioController, private val scope: CoroutineScope) {
     private val audioManager = context.getSystemService(AudioManager::class.java)
@@ -68,13 +70,8 @@ class SoundDemo(private val context: Context, private val controller: NightAudio
         current.value = if (withNightSound) DemoState.WITH else DemoState.WITHOUT
     }
 
-    private suspend fun loadScene(): ShortArray {
-        val spoken = SpokenLines(context).speak(LINES)
-        return withContext(Dispatchers.Default) {
-            val mono = DemoScene.render(spoken?.get(0), spoken?.get(1))
-            ShortArray(mono.size * 2) { (mono[it / 2] * Short.MAX_VALUE).toInt().toShort() }
-        }
-    }
+    private suspend fun loadScene(): ShortArray =
+        withContext(Dispatchers.Default) { SoundFile.readAll(context, R.raw.demo_scene) }
 
     private suspend fun play(pcm: ShortArray) {
         val attributes = AudioAttributes.Builder()
@@ -82,12 +79,12 @@ class SoundDemo(private val context: Context, private val controller: NightAudio
             .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
             .build()
         val format = AudioFormat.Builder()
-            .setSampleRate(DemoScene.SAMPLE_RATE)
+            .setSampleRate(SoundFile.SAMPLE_RATE)
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
             .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
             .build()
         val buffer = AudioTrack.getMinBufferSize(
-            DemoScene.SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT,
+            SoundFile.SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT,
         ).coerceAtLeast(CHUNK * 4)
         val session = audioManager.generateAudioSessionId()
         val track = runCatching { AudioTrack(attributes, format, buffer, AudioTrack.MODE_STREAM, session) }.getOrNull() ?: return
@@ -124,6 +121,5 @@ class SoundDemo(private val context: Context, private val controller: NightAudio
     private companion object {
         const val PASSES = 4
         const val CHUNK = 4_096
-        val LINES = listOf("Wait. Did you hear that?", "Stay close to me. We have to leave, right now.")
     }
 }

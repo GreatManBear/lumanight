@@ -41,7 +41,7 @@ class LumaNightApplication : Application() {
     val capabilityDetector: TvCapabilityDetector by lazy { TvCapabilityDetector(this) }
     val overlayManager: ScreenFilterOverlayManager by lazy { ScreenFilterOverlayManager(this) }
     val audioController: NightAudioController by lazy { NightAudioController(this) }
-    val sleepSoundGenerator: SleepSoundGenerator by lazy { SleepSoundGenerator() }
+    val sleepSoundGenerator: SleepSoundGenerator by lazy { SleepSoundGenerator(this) }
     val outsideLight: OutsideLight by lazy { OutsideLight(this) }
     val soundDemo: SoundDemo by lazy { SoundDemo(this, audioController, appScope) }
 

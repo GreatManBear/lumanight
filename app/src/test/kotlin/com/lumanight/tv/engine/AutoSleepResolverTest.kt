@@ -74,8 +74,9 @@ class AutoSleepResolverTest {
         assertEquals(AutoLevel.entries.map { it.dimPercent }, states.map { it.dimPercent })
         assertEquals(AutoLevel.entries.map { it.warmthPercent }, states.map { it.warmthPercent })
         assertEquals(states.map { it.dimPercent }.sorted().distinct(), states.map { it.dimPercent })
-        // The default stays close to a phone's night light: mostly warmth, hardly any dimming.
-        assertTrue(resolveOn(AppSettings()).dimPercent <= 10)
+        // The default is gentle and never tints, so black stays black.
+        assertTrue(resolveOn(AppSettings()).dimPercent <= 15)
+        assertTrue(states.all { it.warmthPercent == 0 })
     }
 
     @Test
@@ -100,13 +101,16 @@ class AutoSleepResolverTest {
 
     @Test
     fun softEvening_isLighterAndLeavesTheSoundAlone() {
-        val settings = AppSettings(scheduleEnabled = true, autoLevelId = AutoLevel.STRONG.id)
+        val settings = AppSettings(
+            scheduleEnabled = true, autoLevelId = AutoLevel.STRONG.id,
+            autoAmbientBedEnabled = true, sleepNoiseModeId = SleepNoiseMode.STREAM.id,
+        )
         val evening = resolveAt(settings, 21, 30)
         assertEquals(AutoLevel.STRONG.dimPercent / 2, evening.dimPercent)
         assertEquals(SleepNoiseMode.OFF, evening.noiseBedMode)
         assertEquals(null, evening.targetVolumeCapPercent)
         val night = resolveAt(settings, 23, 30)
-        assertEquals(SleepNoiseMode.SOFT_RAIN, night.noiseBedMode)
+        assertEquals(SleepNoiseMode.STREAM, night.noiseBedMode)
         assertEquals(settings.nightVolumePercent, night.targetVolumeCapPercent)
     }
 
@@ -128,9 +132,11 @@ class AutoSleepResolverTest {
     }
 
     @Test
-    fun sleepSoundSwitchedOnWithoutAChoice_playsRain() {
-        assertEquals(SleepNoiseMode.SOFT_RAIN, resolveOn(AppSettings(sleepNoiseModeId = SleepNoiseMode.OFF.id)).noiseBedMode)
-        assertEquals(SleepNoiseMode.OFF, resolveOn(AppSettings(autoAmbientBedEnabled = false)).noiseBedMode)
+    fun sleepSound_playsOnlyWhenOneWasChosen() {
+        assertEquals(SleepNoiseMode.OFF, resolveOn(AppSettings()).noiseBedMode)
+        assertEquals(SleepNoiseMode.OFF, resolveOn(AppSettings(autoAmbientBedEnabled = true)).noiseBedMode)
+        val chosen = AppSettings(autoAmbientBedEnabled = true, sleepNoiseModeId = SleepNoiseMode.OCEAN.id)
+        assertEquals(SleepNoiseMode.OCEAN, resolveOn(chosen).noiseBedMode)
     }
 
     @Test
@@ -191,7 +197,7 @@ class AutoSleepResolverTest {
     @Test
     fun ownLevel_isUsedOnlyWithoutAnAutoLevel() {
         assertEquals(40 to 60, AppSettings(autoModeEnabled = false, dimPercent = 40, warmthPercent = 60).levels)
-        assertEquals(5 to 15, AppSettings(dimPercent = 40, warmthPercent = 60).levels)
+        assertEquals(AutoLevel.GENTLE.dimPercent to 0, AppSettings(dimPercent = 40, warmthPercent = 60).levels)
         val phone = AppSettings.handheldDefaults()
         assertEquals(AutoLevel.GENTLE, phone.chosenLevel)
         assertEquals(null, phone.copy(dimPercent = 11).chosenLevel)

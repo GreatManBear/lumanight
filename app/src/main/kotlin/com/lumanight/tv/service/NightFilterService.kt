@@ -242,7 +242,11 @@ class NightFilterService : Service() {
         if (resolved.isFilterActive || preview != Preview.SOUND) {
             // A TV in standby can still send sound to a speaker, so the sleep sound stops with the picture there.
             val mode = resolved.noiseBedMode.takeIf { !isTv || isScreenOn.value } ?: SleepNoiseMode.OFF
-            app.sleepSoundGenerator.update(mode = mode, levelPercent = resolved.noiseBedLevelPercent)
+            app.sleepSoundGenerator.update(
+                mode = mode,
+                levelPercent = resolved.noiseBedLevelPercent,
+                liftDb = app.audioController.ownSoundLiftDb,
+            )
         }
 
         val volCap = resolved.targetVolumeCapPercent
